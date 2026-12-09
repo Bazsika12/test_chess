@@ -3,796 +3,193 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>FIDESZ vs. TISZA – 3D Kampány Aréna & Mozgó Bástya</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Ccircle cx='100' cy='100' r='98' fill='%23F36F21'/%3E%3Ctext x='100' y='118' text-anchor='middle' fill='%23FFFFFF' font-family='Arial Black, Impact, sans-serif' font-weight='900' font-style='italic' font-size='46' letter-spacing='1'%3EFIDESZ%3C/text%3E%3C/svg%3E" />
+  <title>FPS Sakk – Parlament tér</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%230B1120'/%3E%3Ctext x='50' y='72' text-anchor='middle' font-size='68' fill='%23F28C28'%3E%E2%99%9E%3C/text%3E%3C/svg%3E" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <style>
     :root {
-      --fidesz: #F36F21;
-      --fidesz-bright: #FF6A00;
-      --fidesz-dark: #B84A00;
-      --tisza-red: #E63946;
-      --tisza-green: #16A34A;
-      --tisza-bright: #22C55E;
-      --bg-dark: #0B1120;
-      --panel: rgba(15, 23, 42, 0.93);
-      --border: rgba(148, 163, 184, 0.25);
-      --tv-focus: #FACC15;
-    }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      user-select: none;
-      -webkit-user-select: none;
-      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-    }
-
-    html, body {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: var(--bg-dark);
-      color: #F8FAFC;
-    }
-
-    #game-canvas {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      display: block;
-      z-index: 1;
-    }
-
-    /* Overlay Screens - Scrollable on Mobile / iPhone */
-    .overlay {
-      position: fixed;
-      inset: 0;
-      z-index: 20;
-      display: flex;
-      align-items: flex-start;
-      justify-content: center;
-      overflow-y: auto;
-      -webkit-overflow-scrolling: touch;
-      background: radial-gradient(circle at center, rgba(15, 23, 42, 0.84) 0%, rgba(2, 6, 23, 0.96) 100%);
-      backdrop-filter: blur(8px);
-      padding: 16px;
-    }
-
-    .hidden {
-      display: none !important;
-    }
-
-    .menu-card {
-      width: 100%;
-      max-width: 880px;
-      margin: auto;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 22px 26px;
-      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.65);
-    }
-
-    .title-banner {
-      text-align: center;
-      margin-bottom: 16px;
-    }
-
-    .title-banner .badge {
-      display: inline-block;
-      font-size: 11px;
-      letter-spacing: 1.8px;
-      text-transform: uppercase;
-      padding: 4px 12px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.08);
-      color: #CBD5E1;
-      margin-bottom: 8px;
-    }
-
-    .title-banner h1 {
-      font-size: clamp(23px, 3.8vw, 36px);
-      font-weight: 800;
-      letter-spacing: 0.5px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
-    .c-fidesz { color: var(--fidesz-bright); }
-    .c-tisza-grad {
-      background: linear-gradient(90deg, #FF5A65 0%, #FFFFFF 50%, #22C55E 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-
-    .subtitle {
-      color: #94A3B8;
-      font-size: 13px;
-      margin-top: 6px;
-    }
-
-    .section-label {
-      font-size: 12px;
-      text-transform: uppercase;
-      letter-spacing: 1.4px;
-      color: #94A3B8;
-      margin-bottom: 8px;
-      font-weight: 700;
-    }
-
-    .grid-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-      margin-bottom: 16px;
-    }
-
-    .grid-3 {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-      margin-bottom: 16px;
-    }
-
-    .choice-btn {
-      background: rgba(30, 41, 59, 0.78);
-      border: 2px solid rgba(148, 163, 184, 0.22);
-      border-radius: 12px;
-      padding: 13px 15px;
-      color: #F8FAFC;
-      cursor: pointer;
-      text-align: left;
-      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
-    }
-
-    .choice-btn:hover {
-      background: rgba(51, 65, 85, 0.88);
-    }
-
-    .choice-btn.active-fidesz {
-      border-color: var(--fidesz-bright);
-      background: rgba(243, 111, 33, 0.2);
-    }
-
-    .choice-btn.active-tisza {
-      border-color: var(--tisza-bright);
-      background: linear-gradient(135deg, rgba(230, 57, 70, 0.18) 0%, rgba(255, 255, 255, 0.06) 50%, rgba(22, 163, 74, 0.22) 100%);
-    }
-
-    .choice-btn.active-diff {
-      border-color: #38BDF8;
-      background: rgba(56, 189, 248, 0.16);
-    }
-
-    .team-header {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 6px;
-    }
-
-    .fidesz-logo-badge {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 34px;
-      height: 34px;
-      flex-shrink: 0;
-    }
-
-    .tisza-logo-badge {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      background: #FFFFFF;
-      border-radius: 8px;
-      padding: 3px 6px;
-      height: 30px;
-      flex-shrink: 0;
-    }
-
-    .choice-btn h3 {
-      font-size: 16px;
-      margin: 0;
-    }
-
-    .choice-btn p {
-      font-size: 12px;
-      color: #CBD5E1;
-      line-height: 1.38;
-    }
-
-    .roster-tags {
-      margin-top: 8px;
-      padding-top: 7px;
-      border-top: 1px solid rgba(148, 163, 184, 0.18);
-      font-size: 11px;
-      color: #E2E8F0;
-      line-height: 1.4;
-    }
-
-    .roster-tags strong {
-      color: #FACC15;
-    }
-
-    .start-btn {
-      width: 100%;
-      padding: 15px;
-      font-size: 17px;
-      font-weight: 800;
-      letter-spacing: 1px;
-      text-transform: uppercase;
-      border: none;
-      border-radius: 12px;
-      cursor: pointer;
-      color: #0B1120;
-      background: linear-gradient(90deg, var(--fidesz-bright) 0%, #FACC15 45%, #E63946 72%, #22C55E 100%);
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
-      transition: transform 0.12s ease, filter 0.15s ease;
-    }
-
-    .start-btn:hover {
-      filter: brightness(1.08);
-      transform: translateY(-1px);
-    }
-
-    /* TV Spatial Focus Highlight */
-    .tv-focus {
-      outline: 4px solid var(--tv-focus) !important;
-      outline-offset: 2px;
-      box-shadow: 0 0 22px rgba(250, 204, 21, 0.65) !important;
-    }
-
-    .controls-legend {
-      margin-top: 14px;
-      padding-top: 12px;
-      border-top: 1px solid var(--border);
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
-      gap: 8px;
-      font-size: 11.5px;
-      color: #CBD5E1;
-    }
-
-    .legend-box {
-      background: rgba(15, 23, 42, 0.65);
-      padding: 8px 10px;
-      border-radius: 8px;
-      border: 1px solid rgba(148, 163, 184, 0.12);
-    }
-
-    .legend-box strong {
-      display: block;
-      color: #FACC15;
-      margin-bottom: 2px;
-    }
-
-    /* HUD */
-    #hud {
-      position: fixed;
-      inset: 0;
-      z-index: 10;
-      pointer-events: none;
-    }
-
-    .top-bar {
-      position: absolute;
-      top: 12px;
-      left: 50%;
-      transform: translateX(-50%);
-      width: min(760px, 92vw);
-      background: rgba(15, 23, 42, 0.88);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 9px 15px;
-      backdrop-filter: blur(6px);
-    }
-
-    .score-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-weight: 800;
-      font-size: 14.5px;
-      margin-bottom: 5px;
-    }
-
-    .tug-bar {
-      width: 100%;
-      height: 11px;
-      background: #1E293B;
-      border-radius: 999px;
-      overflow: hidden;
-      display: flex;
-      border: 1px solid rgba(255, 255, 255, 0.15);
-    }
-
-    #bar-fidesz {
-      height: 100%;
-      width: 50%;
-      background: linear-gradient(90deg, #EA580C, #F36F21);
-      transition: width 0.25s ease;
-    }
-
-    #bar-tisza {
-      height: 100%;
-      width: 50%;
-      background: linear-gradient(90deg, #E63946 0%, #F8FAFC 50%, #16A34A 100%);
-      transition: width 0.25s ease;
-    }
-
-    .sub-stats {
-      display: flex;
-      justify-content: space-between;
-      font-size: 11.5px;
-      color: #CBD5E1;
-      margin-top: 5px;
-      flex-wrap: wrap;
-      gap: 4px;
-    }
-
-    .train-status-bar {
-      margin-top: 6px;
-      padding-top: 5px;
-      border-top: 1px solid rgba(148, 163, 184, 0.2);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 12px;
-      font-weight: 700;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    /* Minimap */
-    #minimap-wrap {
-      position: absolute;
-      top: 12px;
-      left: 12px;
-      width: 132px;
-      height: 132px;
-      border-radius: 50%;
-      background: rgba(15, 23, 42, 0.88);
-      border: 2px solid rgba(148, 163, 184, 0.35);
-      overflow: hidden;
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
-    }
-
-    #minimap {
-      width: 100%;
-      height: 100%;
-      display: block;
-    }
-
-    /* Event Feed */
-    #event-feed {
-      position: absolute;
-      top: 12px;
-      right: 12px;
-      width: 255px;
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-      align-items: flex-end;
-    }
-
-    .feed-item {
-      background: rgba(15, 23, 42, 0.88);
-      border-right: 3px solid #FACC15;
-      padding: 5px 9px;
-      border-radius: 6px;
-      font-size: 11.5px;
-      color: #F8FAFC;
-      animation: fadeSlide 0.2s ease;
-    }
-
-    @keyframes fadeSlide {
-      from { opacity: 0; transform: translateX(12px); }
-      to { opacity: 1; transform: translateX(0); }
-    }
-
-    /* Crosshair & Hitmarker */
-    #crosshair {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      width: 28px;
-      height: 28px;
-    }
-
-    #crosshair::before, #crosshair::after {
-      content: '';
-      position: absolute;
-      background: rgba(255, 255, 255, 0.9);
-      border-radius: 2px;
-    }
-
-    #crosshair::before {
-      top: 13px; left: 4px; width: 20px; height: 2px;
-    }
-
-    #crosshair::after {
-      left: 13px; top: 4px; width: 2px; height: 20px;
-    }
-
-    #crosshair.megaphone-mode {
-      border: 2px solid #FACC15;
-      border-radius: 50%;
-      width: 44px;
-      height: 44px;
-    }
-
-    #hitmarker {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%) rotate(45deg);
-      width: 24px;
-      height: 24px;
-      opacity: 0;
-      transition: opacity 0.08s ease;
-    }
-
-    #hitmarker::before, #hitmarker::after {
-      content: '';
-      position: absolute;
-      background: #EF4444;
-    }
-
-    #hitmarker::before { top: 11px; left: 0; width: 24px; height: 2px; }
-    #hitmarker::after { left: 11px; top: 0; width: 2px; height: 24px; }
-
-    /* Station Capture Prompt */
-    #station-prompt {
-      position: absolute;
-      top: 62%;
-      left: 50%;
-      transform: translateX(-50%);
-      background: rgba(15, 23, 42, 0.92);
-      border: 2px solid #FACC15;
-      color: #FACC15;
-      padding: 8px 16px;
-      border-radius: 10px;
-      font-size: 13px;
-      font-weight: 800;
-      text-align: center;
-      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.6);
-    }
-
-    /* Bottom HUD */
-    .bottom-hud {
-      position: absolute;
-      bottom: 14px;
-      left: 14px;
-      right: 14px;
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-end;
-    }
-
-    .hud-box {
-      background: rgba(15, 23, 42, 0.88);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 11px 15px;
-      backdrop-filter: blur(6px);
-    }
-
-    .hp-value {
-      font-size: 24px;
-      font-weight: 800;
-      color: #4ADE80;
-    }
-
-    .hp-bar-bg {
-      width: 165px;
-      height: 8px;
-      background: #1E293B;
-      border-radius: 999px;
-      margin-top: 5px;
-      overflow: hidden;
-    }
-
-    #hp-bar-fill {
-      width: 100%;
-      height: 100%;
-      background: #4ADE80;
-      transition: width 0.15s ease;
-    }
-
-    .weapon-cards {
-      display: flex;
-      gap: 10px;
-    }
-
-    .w-card {
-      background: rgba(15, 23, 42, 0.88);
-      border: 2px solid rgba(148, 163, 184, 0.25);
-      border-radius: 12px;
-      padding: 9px 13px;
-      min-width: 150px;
-    }
-
-    .w-card.active {
-      border-color: #FACC15;
-      background: rgba(30, 41, 59, 0.95);
-    }
-
-    .w-card .w-key {
-      font-size: 10.5px;
-      color: #FACC15;
-      font-weight: 700;
-    }
-
-    .w-card .w-name {
-      font-size: 13.5px;
-      font-weight: 700;
-      margin: 2px 0;
-    }
-
-    .w-card .w-stat {
-      font-size: 11.5px;
-      color: #94A3B8;
-    }
-
-    /* Touch Controls */
-    #touch-controls {
-      position: fixed;
-      inset: 0;
-      z-index: 15;
-      pointer-events: none;
-    }
-
-    .touch-zone-left {
-      position: absolute;
-      bottom: 92px;
-      left: 22px;
-      width: 116px;
-      height: 116px;
-      border-radius: 50%;
-      background: rgba(255, 255, 255, 0.08);
-      border: 2px solid rgba(255, 255, 255, 0.25);
-      pointer-events: auto;
-      touch-action: none;
-    }
-
-    #joystick-knob {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      width: 44px;
-      height: 44px;
-      margin: -22px 0 0 -22px;
-      border-radius: 50%;
-      background: rgba(250, 204, 21, 0.85);
-    }
-
-    .touch-buttons {
-      position: absolute;
-      bottom: 92px;
-      right: 22px;
-      display: flex;
-      flex-direction: column;
-      gap: 9px;
-      pointer-events: auto;
-    }
-
-    .t-btn {
-      padding: 13px 16px;
-      border-radius: 12px;
-      border: 1px solid rgba(255, 255, 255, 0.3);
-      background: rgba(15, 23, 42, 0.88);
-      color: #fff;
-      font-weight: 800;
-      font-size: 12.5px;
-      touch-action: manipulation;
-    }
-
-    #pointer-hint {
-      position: absolute;
-      bottom: 88px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: rgba(15, 23, 42, 0.88);
-      border: 1px solid rgba(250, 204, 21, 0.4);
-      color: #FACC15;
-      padding: 5px 13px;
-      border-radius: 999px;
-      font-size: 11.5px;
-      white-space: nowrap;
-    }
+      --orange: #F28C28;
+      --green: #22C55E;
+      --bg: #0B1120;
+      --panel: rgba(15, 23, 42, 0.92);
+      --border: rgba(148, 163, 184, 0.28);
+      --gold: #FACC15;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none;
+        font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: #F8FAFC; }
+    #game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; touch-action: none; }
+    .hidden { display: none !important; }
+
+    .overlay { position: fixed; inset: 0; z-index: 30; display: flex; align-items: flex-start; justify-content: center;
+      overflow-y: auto; padding: 16px; background: radial-gradient(circle at center, rgba(15,23,42,.80) 0%, rgba(2,6,23,.96) 100%);
+      backdrop-filter: blur(6px); }
+    .card { width: 100%; max-width: 760px; margin: auto; background: var(--panel); border: 1px solid var(--border);
+      border-radius: 18px; padding: 24px 26px; box-shadow: 0 25px 60px rgba(0,0,0,.65); }
+    .card h1 { font-size: clamp(24px, 4.2vw, 36px); text-align: center; letter-spacing: .5px; }
+    .card h1 span.o { color: var(--orange); } .card h1 span.g { color: var(--green); }
+    .tagline { text-align: center; color: #94A3B8; font-size: 13px; margin: 6px 0 18px; }
+    .label { font-size: 12px; text-transform: uppercase; letter-spacing: 1.4px; color: #94A3B8; font-weight: 700; margin: 14px 0 8px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .choice { background: rgba(30,41,59,.78); border: 2px solid rgba(148,163,184,.22); border-radius: 12px; padding: 12px 14px;
+      color: #F8FAFC; cursor: pointer; text-align: left; transition: border-color .15s, background .15s; }
+    .choice:hover { background: rgba(51,65,85,.88); }
+    .choice h3 { font-size: 16px; } .choice p { font-size: 12px; color: #CBD5E1; margin-top: 3px; line-height: 1.35; }
+    .choice.sel-0 { border-color: var(--orange); background: rgba(242,140,40,.18); }
+    .choice.sel-1 { border-color: var(--green); background: rgba(34,197,94,.16); }
+    .choice.sel-d { border-color: #38BDF8; background: rgba(56,189,248,.16); }
+    .big-btn { width: 100%; padding: 15px; font-size: 17px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase;
+      border: none; border-radius: 12px; cursor: pointer; color: #0B1120; margin-top: 16px;
+      background: linear-gradient(90deg, var(--orange) 0%, #FACC15 50%, var(--green) 100%); box-shadow: 0 10px 25px rgba(0,0,0,.45); }
+    .big-btn:hover { filter: brightness(1.08); }
+    .rules { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 12.5px; color: #CBD5E1; line-height: 1.55; }
+    .rules b { color: var(--gold); }
+
+    /* Sakk HUD */
+    #chess-hud { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
+    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 10px 14px; backdrop-filter: blur(6px); }
+    #turn-box { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); text-align: center; min-width: 280px; }
+    #turn-label { font-size: 16px; font-weight: 800; }
+    #status-msg { font-size: 12.5px; color: #CBD5E1; margin-top: 3px; min-height: 16px; }
+    .cap-box { position: absolute; top: 12px; width: 150px; font-size: 11px; color: #94A3B8; }
+    .cap-box .glyphs { font-size: 20px; line-height: 1.15; min-height: 24px; word-break: break-all; }
+    #cap-left { left: 12px; } #cap-right { right: 12px; text-align: right; }
+    #chess-buttons { position: absolute; bottom: 14px; left: 14px; display: flex; gap: 8px; pointer-events: auto; flex-wrap: wrap; }
+    .mini-btn { padding: 10px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel); color: #fff;
+      font-weight: 700; font-size: 12.5px; cursor: pointer; }
+    .mini-btn:hover { background: rgba(51,65,85,.95); }
+    #legend { position: absolute; bottom: 14px; right: 14px; font-size: 11.5px; color: #CBD5E1; line-height: 1.6; }
+    #legend .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+
+    /* Párbaj HUD */
+    #duel-hud { position: fixed; inset: 0; z-index: 12; pointer-events: none; }
+    .fighter { position: absolute; top: 12px; width: min(300px, 38vw); }
+    #fighter-left { left: 12px; } #fighter-right { right: 12px; text-align: right; }
+    .fighter .nm { font-size: 14px; font-weight: 800; }
+    .fighter .sub { font-size: 11px; color: #94A3B8; }
+    .hpbar { height: 12px; background: #1E293B; border-radius: 999px; overflow: hidden; margin-top: 6px; border: 1px solid rgba(255,255,255,.15); }
+    .hpbar > div { height: 100%; width: 100%; transition: width .12s ease; }
+    #duel-timer { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); font-size: 24px; font-weight: 800;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 4px 16px; }
+    #crosshair { position: absolute; top: 50%; left: 50%; width: 26px; height: 26px; transform: translate(-50%, -50%); }
+    #crosshair::before, #crosshair::after { content: ''; position: absolute; background: rgba(255,255,255,.92); border-radius: 2px; }
+    #crosshair::before { top: 12px; left: 3px; width: 20px; height: 2px; }
+    #crosshair::after { left: 12px; top: 3px; width: 2px; height: 20px; }
+    #hitmarker { position: absolute; top: 50%; left: 50%; width: 24px; height: 24px; transform: translate(-50%, -50%) rotate(45deg); opacity: 0; transition: opacity .08s; }
+    #hitmarker::before, #hitmarker::after { content: ''; position: absolute; background: #EF4444; }
+    #hitmarker::before { top: 11px; left: 0; width: 24px; height: 2px; } #hitmarker::after { left: 11px; top: 0; width: 2px; height: 24px; }
+    #hurt-flash { position: absolute; inset: 0; background: radial-gradient(circle, rgba(239,68,68,0) 40%, rgba(239,68,68,.55) 100%); opacity: 0; transition: opacity .25s; }
+    #duel-hint { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); font-size: 12px; color: #CBD5E1; white-space: nowrap; }
+    #lock-hint { position: absolute; bottom: 46px; left: 50%; transform: translateX(-50%); font-size: 12px; color: var(--gold); white-space: nowrap;
+      background: var(--panel); border: 1px solid rgba(250,204,21,.4); border-radius: 999px; padding: 4px 12px; }
+
+    #banner { position: fixed; top: 22%; left: 50%; transform: translateX(-50%); z-index: 20; text-align: center; pointer-events: none;
+      width: min(760px, 94vw); }
+    #banner .t { font-size: clamp(26px, 5vw, 46px); font-weight: 900; letter-spacing: 1px; text-shadow: 0 4px 24px rgba(0,0,0,.8); }
+    #banner .s { font-size: clamp(14px, 2.4vw, 20px); margin-top: 8px; color: #E2E8F0; text-shadow: 0 2px 12px rgba(0,0,0,.9); }
+
+    /* Érintős vezérlés */
+    #touch-controls { position: fixed; inset: 0; z-index: 15; pointer-events: none; }
+    #joystick-zone { position: absolute; bottom: 70px; left: 22px; width: 116px; height: 116px; border-radius: 50%;
+      background: rgba(255,255,255,.08); border: 2px solid rgba(255,255,255,.25); pointer-events: auto; touch-action: none; }
+    #joystick-knob { position: absolute; top: 50%; left: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(250,204,21,.85); }
+    .t-btns { position: absolute; bottom: 70px; right: 22px; display: flex; flex-direction: column; gap: 10px; pointer-events: auto; }
+    .t-btn { padding: 16px 18px; border-radius: 12px; border: 1px solid rgba(255,255,255,.3); background: rgba(15,23,42,.88); color: #fff; font-weight: 800; font-size: 13px; touch-action: none; }
 
     @media (max-width: 760px) {
-      .overlay { padding: 10px; }
-      .menu-card { padding: 15px 15px; border-radius: 14px; }
-      .grid-2, .grid-3 { grid-template-columns: 1fr; gap: 8px; margin-bottom: 12px; }
-      .choice-btn { padding: 10px 12px; }
-      #minimap-wrap { width: 84px; height: 84px; top: 126px; }
-      #event-feed { top: 126px; width: 185px; }
-      .w-card { min-width: 112px; padding: 8px 10px; }
-      #pointer-hint { display: none !important; }
+      .grid2, .grid3 { grid-template-columns: 1fr; gap: 8px; }
+      .card { padding: 16px; }
+      .cap-box { width: 110px; } #legend { display: none; }
+      #turn-box { min-width: 0; width: 56vw; top: 64px; }
     }
   </style>
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
 
-  <!-- MAIN MENU -->
+  <!-- FŐMENÜ -->
   <div id="menu-screen" class="overlay">
-    <div class="menu-card">
-      <div class="title-banner">
-        <span class="badge">3D Kampány Aréna • Egyetlen Mozgó Bástya Vonattal</span>
-        <h1>
-          <svg width="36" height="36" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" aria-label="FIDESZ logó">
-            <circle cx="100" cy="100" r="98" fill="#F36F21"/>
-            <text x="100" y="117" text-anchor="middle" fill="#FFFFFF" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-style="italic" font-size="45" letter-spacing="0.5">FIDESZ</text>
-          </svg>
-          <span class="c-fidesz">FIDESZ</span>
-          <span style="color:#94A3B8; font-size:0.75em;">VS</span>
-          <span class="c-tisza-grad">TISZA PÁRT</span>
-        </h1>
-        <p class="subtitle">Minden politikus névvel szerepel a csatatéren — az egyetlen Mozgó Bástya vonatot pedig Lázár „MÁV-os” János vagy Vitézy Dávid vezeti!</p>
+    <div class="card">
+      <h1><span class="o">FPS</span> SAKK <span class="g">–</span> Parlament tér</h1>
+      <p class="tagline">Valódi sakk a Parlament előtt. Ha egy bábu ütni készül, vagy sakkot ad, lövöldözős párbaj dönt!</p>
+
+      <div class="label">1. Válassz tábort</div>
+      <div class="grid2">
+        <button class="choice sel-0" id="btn-side-0"><h3 style="color:var(--orange)">Narancs tábor</h3><p>Világos bábuk, te lépsz először.</p></button>
+        <button class="choice" id="btn-side-1"><h3 style="color:var(--green)">Zöld tábor</h3><p>Sötét bábuk, a bot kezd.</p></button>
       </div>
 
-      <div class="section-label">1. Válassz Tábort (Csak a megadott politikusok szerepelnek)</div>
-      <div class="grid-2">
-        <button id="btn-team-fidesz" class="choice-btn active-fidesz tv-nav" data-action="team-fidesz">
-          <div class="team-header">
-            <span class="fidesz-logo-badge" aria-label="FIDESZ logó">
-              <svg width="34" height="34" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
-                <circle cx="100" cy="100" r="98" fill="#F36F21"/>
-                <text x="100" y="117" text-anchor="middle" fill="#FFFFFF" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-style="italic" font-size="45" letter-spacing="0.5">FIDESZ</text>
-              </svg>
-            </span>
-            <h3 class="c-fidesz">FIDESZ – Narancs Tábor</h3>
-          </div>
-          <p><strong>Mozgó Bástya vonatvezető:</strong> Lázár „MÁV-os” János</p>
-          <div class="roster-tags">
-            <strong>Képviselők &amp; Vezetők:</strong> Orbán Viktor (Pártelnök), Bóka János (Alelnök, Frakcióvezető), Gál Kinga, Gyopáros Alpár, Kreicsi Bálint, Kövér László (OV elnök), Balla György, Bencsik János, Kósa Lajos, Kubatov Gábor, Kocsis Máté, Németh Szilárd, Szijjártó Péter.
-          </div>
-        </button>
-
-        <button id="btn-team-tisza" class="choice-btn tv-nav" data-action="team-tisza">
-          <div class="team-header">
-            <span class="tisza-logo-badge" aria-label="TISZA PÁRT logó">
-              <svg width="36" height="20" viewBox="0 0 120 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M44 48C37.5 54.5 28 57 18.5 53.5C7 49.5 2 36.5 6.5 25C11 13.5 24 8 35.5 12.5L78 30V42L31 23C25 20.5 18 23.5 15.5 29.5C13 35.5 16 42.5 22 45C27 47 32.5 45.5 36 42L44 48Z" fill="#E63946"/>
-                <path d="M76 16C82.5 9.5 92 7 101.5 10.5C113 14.5 118 27.5 113.5 39C109 50.5 96 56 84.5 51.5L42 34V22L89 41C95 43.5 102 40.5 104.5 34.5C107 28.5 104 21.5 98 19C93 17 87.5 18.5 84 22L76 16Z" fill="#16A34A"/>
-              </svg>
-            </span>
-            <h3 class="c-tisza-grad">TISZA PÁRT – Piros-Fehér-Zöld</h3>
-          </div>
-          <p><strong>Mozgó Bástya vonatvezető:</strong> Vitézy Dávid</p>
-          <div class="roster-tags">
-            <strong>Képviselők &amp; Vezetők:</strong> Magyar Péter (Elnök), Szabó Attila (Tiszteletbeli alapító elnök), Radnai Márk, Tarr Zoltán, Forsthoffer Ágnes, Rost Andrea, Gajdos László, Kapitány István, Dr. Orbán Anita, Bujdosó Andrea Anna, Dr. Ruszin-Szendi Romulusz, Nagy Ervin, Dr. Jakab Zsuzsanna, Tanács Zoltán.
-          </div>
-        </button>
+      <div class="label">2. Ellenfél (bot) szintje</div>
+      <div class="grid3">
+        <button class="choice" id="btn-diff-EASY"><h3>Újonc</h3><p>Néha elnéz lépéseket, lassabb célzás.</p></button>
+        <button class="choice sel-d" id="btn-diff-NORMAL"><h3>Taktikus</h3><p>Átgondolt lépések, kiegyensúlyozott harc.</p></button>
+        <button class="choice" id="btn-diff-HARD"><h3>Nagymester</h3><p>Mélyebb számolás, pontos lövések.</p></button>
       </div>
 
-      <div class="section-label">2. Válassz AI Nehézségi Szintet</div>
-      <div class="grid-3">
-        <button id="btn-diff-easy" class="choice-btn tv-nav" data-action="diff-easy">
-          <h3>Újonc</h3>
-          <p>Nyugodtabb tempó, ideális TV távirányítóhoz.</p>
-        </button>
-        <button id="btn-diff-normal" class="choice-btn active-diff tv-nav" data-action="diff-normal">
-          <h3>Taktikus</h3>
-          <p>Kiegyensúlyozott harc és aktív tömegtoborzás.</p>
-        </button>
-        <button id="btn-diff-hard" class="choice-btn tv-nav" data-action="diff-hard">
-          <h3>Hadvezér</h3>
-          <p>Gyors ellenfél reakciók és intenzív kampányharc.</p>
-        </button>
-      </div>
+      <button class="big-btn" id="btn-start">▶ Játék indítása</button>
 
-      <button id="btn-start" class="start-btn tv-nav tv-focus" data-action="start">▶ Csata Indítása</button>
-
-      <div class="controls-legend">
-        <div class="legend-box">
-          <strong>🚂 Mozgó Bástya (1 db Vonat)</strong>
-          Csak egyetlen páncélvonat van a pályán!<br>
-          Váltóállomásnál (F / Sárga gomb) átvehető!
-        </div>
-        <div class="legend-box">
-          <strong>📺 Smart TV Távirányító</strong>
-          Nyilak: Mozgás / Forgás (+Auto-Aim)<br>
-          OK: Lövés • Zöld: Megafon • Sárga: Vonatváltó
-        </div>
-        <div class="legend-box">
-          <strong>⌨️ PC / 🎮 Gamepad / 📱 Mobil</strong>
-          WASD + Egér: Mozgás és Célzás<br>
-          Bal klikk: Lövés • Jobb / E: Megafon • F: Vonatváltó
-        </div>
+      <div class="rules">
+        <b>Szabályok:</b> a játék normál sakk (sáncolás, en passant, matt, patt). Lépéshez kattints a bábura, majd a célmezőre.<br>
+        <b>⚔ Párbaj indul</b>, ha egy lépés <b>ütés</b> (pl. gyalog ütné a gyalogot), vagy a lépés <b>sakkot ad</b> (pl. a királynő sakkot ad a királynak). A támadó és a védő bábu egy lövöldözős arénában csap össze – te mindig a saját bábuddal harcolsz a bot ellen.<br>
+        <b>Ha a támadó győz:</b> a lépés érvényes (az ütés megtörténik, a sakk megmarad). <b>Ha a védő győz:</b> ütésnél a támadó bábu kiesik, sakknál a lépés visszavonódik. A király támadóként sosem esik ki, csak a lépése vonódik vissza.<br>
+        <b>Párbaj-irányítás:</b> W A S D mozgás • egér célzás • bal gomb lövés • Shift futás • Space ugrás • fejlövés dupla sebzés. Érintőképernyőn: bal joystick, jobb oldal húzása = nézelődés, 🔥 gomb = lövés.<br>
+        <b>Kamera:</b> jobb gomb vagy húzás = forgatás • görgő = nagyítás • R = kamera visszaállítása.
       </div>
     </div>
   </div>
 
-  <!-- PAUSE / END SCREEN -->
-  <div id="pause-screen" class="overlay hidden">
-    <div class="menu-card" style="max-width: 520px; text-align: center;">
-      <h2 id="pause-title" style="font-size: 28px; margin-bottom: 10px;">Játék Szüneteltetve</h2>
-      <p id="pause-desc" style="color: #CBD5E1; margin-bottom: 20px;">Válassz a folytatás vagy az újrakezdés közül.</p>
-      <div style="display: flex; flex-direction: column; gap: 12px;">
-        <button id="btn-resume" class="start-btn tv-nav tv-focus" data-action="resume">▶ Folytatás</button>
-        <button id="btn-restart" class="choice-btn tv-nav" style="text-align:center; font-weight:700;" data-action="restart">↻ Új Mérkőzés / Táborváltás</button>
-      </div>
+  <!-- SAKK HUD -->
+  <div id="chess-hud" class="hidden">
+    <div class="panel cap-box" id="cap-left"><div id="cap-left-title">Elvesztett bábuid</div><div class="glyphs" id="cap-left-glyphs"></div></div>
+    <div class="panel" id="turn-box"><div id="turn-label">–</div><div id="status-msg"></div></div>
+    <div class="panel cap-box" id="cap-right"><div id="cap-right-title">Ellenfél vesztesége</div><div class="glyphs" id="cap-right-glyphs"></div></div>
+    <div id="chess-buttons">
+      <button class="mini-btn" id="btn-cam">⟳ Kamera</button>
+      <button class="mini-btn" id="btn-newgame">☰ Új játék</button>
+    </div>
+    <div class="panel" id="legend">
+      <div><span class="dot" style="background:#4ADE80"></span>sima lépés</div>
+      <div><span class="dot" style="background:#EF4444"></span>⚔ párbaj (ütés vagy sakk)</div>
     </div>
   </div>
 
-  <!-- IN-GAME HUD -->
-  <div id="hud" class="hidden">
-    <div id="minimap-wrap">
-      <canvas id="minimap" width="140" height="140"></canvas>
+  <!-- PÁRBAJ HUD -->
+  <div id="duel-hud" class="hidden">
+    <div id="hurt-flash"></div>
+    <div class="panel fighter" id="fighter-left">
+      <div class="nm" id="fl-name">–</div><div class="sub" id="fl-sub">–</div>
+      <div class="hpbar"><div id="fl-hp" style="background:linear-gradient(90deg,#EA580C,#F28C28)"></div></div>
     </div>
-
-    <div class="top-bar">
-      <div class="score-row">
-        <span class="c-fidesz">FIDESZ: <span id="score-fidesz">0</span> / 100</span>
-        <span style="font-size:12px; color:#94A3B8;" id="player-team-label">TE: FIDESZ</span>
-        <span class="c-tisza-grad">TISZA: <span id="score-tisza">0</span> / 100</span>
-      </div>
-      <div class="tug-bar">
-        <div id="bar-fidesz"></div>
-        <div id="bar-tisza"></div>
-      </div>
-      <div class="sub-stats">
-        <span>Fidesz képviselők: <strong id="alive-fidesz">13</strong>/13</span>
-        <span>Polgárok: <strong id="cit-fidesz" style="color:#F36F21;">0</strong> | <strong id="cit-neutral">20</strong> | <strong id="cit-tisza" style="color:#22C55E;">0</strong></span>
-        <span>Tisza képviselők: <strong id="alive-tisza">14</strong>/14</span>
-      </div>
-      <div class="train-status-bar">
-        <span id="train-driver-hud" style="color:#FACC15;">🚂 Mozgó Bástya: Lázár „MÁV-os” János (FIDESZ)</span>
-        <span id="train-tip-hud" style="color:#94A3B8; font-weight:600; font-size:11px;">[F / Sárga] Vonatváltó az állomásokon</span>
-      </div>
+    <div id="duel-timer">45</div>
+    <div class="panel fighter" id="fighter-right">
+      <div class="nm" id="fr-name">–</div><div class="sub" id="fr-sub">–</div>
+      <div class="hpbar"><div id="fr-hp" style="background:linear-gradient(90deg,#16A34A,#4ADE80)"></div></div>
     </div>
-
-    <div id="event-feed"></div>
-
     <div id="crosshair"></div>
     <div id="hitmarker"></div>
-    <div id="station-prompt" class="hidden">🚉 Váltóállomás: Nyomd meg az [F] / [SÁRGA] gombot a Mozgó Bástya átvételéhez!</div>
-    <div id="pointer-hint">Kattints a képernyőre az egér-célzáshoz (vagy húzd az egeret / használd a nyilakat)</div>
+    <div id="lock-hint" class="hidden">Kattints a képernyőre az egér-célzáshoz (vagy húzd az egeret)</div>
+    <div id="duel-hint">WASD mozgás • egér célzás • bal gomb lövés • Shift futás • Space ugrás</div>
+  </div>
 
-    <div class="bottom-hud">
-      <div class="hud-box">
-        <div style="font-size:11px; color:#94A3B8; text-transform:uppercase; letter-spacing:1px;">Életerő (Pajzs)</div>
-        <div class="hp-value"><span id="hp-text">100</span> HP</div>
-        <div class="hp-bar-bg"><div id="hp-bar-fill"></div></div>
-      </div>
+  <div id="banner" class="hidden"><div class="t" id="banner-t"></div><div class="s" id="banner-s"></div></div>
 
-      <div class="weapon-cards">
-        <div id="card-blaster" class="w-card active">
-          <div class="w-key">[1 / BAL KLIKK / OK]</div>
-          <div class="w-name">Taktikai Impulzusvető</div>
-          <div class="w-stat">Tár: <strong id="ammo-text">12 / 12</strong> <span id="reload-tag" style="color:#FACC15;"></span></div>
-        </div>
-        <div id="card-megaphone" class="w-card">
-          <div class="w-key">[2 / JOBB KLIKK / ZÖLD]</div>
-          <div class="w-name">Szónoki Megafon</div>
-          <div class="w-stat">Állapot: <strong id="mega-text" style="color:#4ADE80;">KÉSZ</strong></div>
-        </div>
-      </div>
+  <!-- VÉGE KÉPERNYŐ -->
+  <div id="end-screen" class="overlay hidden">
+    <div class="card" style="max-width:520px;text-align:center">
+      <h2 id="end-title" style="font-size:30px;margin-bottom:10px">Vége</h2>
+      <p id="end-desc" style="color:#CBD5E1;margin-bottom:6px"></p>
+      <button class="big-btn" id="btn-end-new">↻ Új játék</button>
+      <button class="mini-btn" id="btn-end-view" style="margin-top:10px;width:100%">Tábla megtekintése</button>
     </div>
   </div>
 
-  <!-- TOUCH CONTROLS -->
+  <!-- ÉRINTŐS VEZÉRLÉS (csak párbaj alatt) -->
   <div id="touch-controls" class="hidden">
-    <div id="joystick-zone" class="touch-zone-left">
-      <div id="joystick-knob"></div>
-    </div>
-    <div class="touch-buttons">
-      <button id="t-fire" class="t-btn" style="border-color:#EF4444;">🔥 LÖVÉS</button>
-      <button id="t-mega" class="t-btn" style="border-color:#FACC15;">📢 MEGAFON</button>
-      <button id="t-train" class="t-btn" style="border-color:#38BDF8;">🚂 VONAT</button>
-      <button id="t-reload" class="t-btn">🔄 TÖLTÉS</button>
-      <button id="t-pause" class="t-btn">⏸ SZÜNET</button>
+    <div id="joystick-zone"><div id="joystick-knob"></div></div>
+    <div class="t-btns">
+      <button id="t-fire" class="t-btn" style="border-color:#EF4444">🔥 LÖVÉS</button>
+      <button id="t-jump" class="t-btn" style="border-color:#38BDF8">⤒ UGRÁS</button>
     </div>
   </div>
 
@@ -805,1855 +202,1462 @@
         return;
       }
 
-      // --- EXACT ROSTERS PROVIDED BY USER ---
-      const ROSTER_FIDESZ = [
-        { name: 'Orbán Viktor', role: 'Pártelnök' },
-        { name: 'Bóka János', role: 'Alelnök • Frakcióvezető' },
-        { name: 'Gál Kinga', role: 'Alelnök' },
-        { name: 'Gyopáros Alpár', role: 'Alelnök' },
-        { name: 'Kreicsi Bálint', role: 'Alelnök' },
-        { name: 'Kövér László', role: 'Országos Választmány elnöke' },
-        { name: 'Balla György', role: 'Frakcióvezető-helyettes' },
-        { name: 'Bencsik János', role: 'Frakcióvezető-helyettes' },
-        { name: 'Kósa Lajos', role: 'Országgyűlési képviselő' },
-        { name: 'Kubatov Gábor', role: 'Politikus • Képviselő' },
-        { name: 'Kocsis Máté', role: 'Politikus • Képviselő' },
-        { name: 'Németh Szilárd', role: 'Politikus • Képviselő' },
-        { name: 'Szijjártó Péter', role: 'Politikus • Képviselő' }
-      ];
+      // ===== ENGINE START =====
+      // Sakkmotor: kódolás = típus | (szín << 3); típus: 1 gyalog, 2 huszár, 3 futó, 4 bástya, 5 királynő, 6 király
+      // mező index = sor * 8 + oszlop; sor 0 = világos (Narancs) alapsor
+      const P = 1, N = 2, B = 3, R = 4, Q = 5, K = 6;
+      const KN_OFF = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];
+      const KG_OFF = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
+      const DIAG = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+      const ORTH = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+      const ROOK_RIGHTS = { 0: 2, 7: 1, 56: 8, 63: 4 };
 
-      const ROSTER_TISZA = [
-        { name: 'Magyar Péter', role: 'Elnök' },
-        { name: 'Szabó Attila', role: 'Tiszteletbeli alapító elnök' },
-        { name: 'Radnai Márk', role: 'Alelnök' },
-        { name: 'Tarr Zoltán', role: 'Alelnök' },
-        { name: 'Forsthoffer Ágnes', role: 'Alelnök' },
-        { name: 'Rost Andrea', role: 'Képviselő • Országos lista' },
-        { name: 'Gajdos László', role: 'Képviselő • Országos lista' },
-        { name: 'Kapitány István', role: 'Képviselő • Országos lista' },
-        { name: 'Dr. Orbán Anita', role: 'Képviselő • Országos lista' },
-        { name: 'Bujdosó Andrea Anna', role: 'Képviselő • Országos lista' },
-        { name: 'Dr. Ruszin-Szendi Romulusz', role: 'Képviselő • Országos lista' },
-        { name: 'Nagy Ervin', role: 'Képviselő • Országos lista' },
-        { name: 'Dr. Jakab Zsuzsanna', role: 'Képviselő • Országos lista' },
-        { name: 'Tanács Zoltán', role: 'Képviselő • Országos lista' }
-      ];
+      function startState() {
+        const b = new Int8Array(64);
+        const back = [R, N, B, Q, K, B, N, R];
+        for (let c = 0; c < 8; c++) {
+          b[c] = back[c];
+          b[8 + c] = P;
+          b[48 + c] = P | 8;
+          b[56 + c] = back[c] | 8;
+        }
+        return { b, turn: 0, castle: 15, ep: -1, half: 0 };
+      }
 
-      // --- GAME STATE & CONFIG ---
-      const CONFIG = {
-        WIN_SCORE: 100,
-        ARENA_HALF: 48,
-        TRACK_RADIUS: 29.5,
-        PLAYER_HEIGHT: 1.75,
-        PLAYER_SPEED: 11.8,
-        SPRINT_MULT: 1.45,
-        MAG_SIZE: 12,
-        RELOAD_TIME: 1.3,
-        FIRE_COOLDOWN: 0.22,
-        MEGA_COOLDOWN: 2.1,
-        MEGA_RANGE: 18,
-        CITIZEN_COUNT: 20
-      };
-
-      const state = {
-        mode: 'MENU', // MENU, PLAYING, PAUSED, GAMEOVER
-        playerTeam: 'FIDESZ',
-        difficulty: 'NORMAL',
-        scoreFidesz: 0,
-        scoreTisza: 0,
-        hp: 100,
-        ammo: CONFIG.MAG_SIZE,
-        reloading: false,
-        reloadTimer: 0,
-        fireTimer: 0,
-        megaTimer: 0,
-        activeWeapon: 'BLASTER',
-        yaw: 0,
-        pitch: 0,
-        velY: 0,
-        onGround: true,
-        tvTurnSpeed: 0,
-        matchEnded: false,
-        trainTeam: 'FIDESZ',
-        trainAngle: 0,
-        trainFireTimer: 0,
-        trainSwitchCooldown: 0
-      };
-
-      // --- SOUND ENGINE (Web Audio API) ---
-      let audioCtx = null;
-      function playSound(type) {
-        try {
-          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-          if (audioCtx.state === 'suspended') audioCtx.resume();
-          const now = audioCtx.currentTime;
-          const osc = audioCtx.createOscillator();
-          const gain = audioCtx.createGain();
-          osc.connect(gain);
-          gain.connect(audioCtx.destination);
-
-          if (type === 'shoot') {
-            osc.type = 'sawtooth';
-            osc.frequency.setValueAtTime(520, now);
-            osc.frequency.exponentialRampToValueAtTime(110, now + 0.12);
-            gain.gain.setValueAtTime(0.13, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-            osc.start(now);
-            osc.stop(now + 0.12);
-          } else if (type === 'megaphone') {
-            osc.type = 'triangle';
-            osc.frequency.setValueAtTime(220, now);
-            osc.frequency.exponentialRampToValueAtTime(640, now + 0.35);
-            gain.gain.setValueAtTime(0.16, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
-            osc.start(now);
-            osc.stop(now + 0.36);
-          } else if (type === 'hit') {
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(880, now);
-            gain.gain.setValueAtTime(0.11, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
-            osc.start(now);
-            osc.stop(now + 0.06);
-          } else if (type === 'convert') {
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(440, now);
-            osc.frequency.setValueAtTime(660, now + 0.08);
-            gain.gain.setValueAtTime(0.12, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-            osc.start(now);
-            osc.stop(now + 0.22);
-          } else if (type === 'horn') {
-            osc.type = 'sawtooth';
-            osc.frequency.setValueAtTime(195, now);
-            osc.frequency.setValueAtTime(245, now + 0.14);
-            gain.gain.setValueAtTime(0.16, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
-            osc.start(now);
-            osc.stop(now + 0.42);
-          } else if (type === 'reload') {
-            osc.type = 'square';
-            osc.frequency.setValueAtTime(300, now);
-            osc.frequency.setValueAtTime(450, now + 0.07);
-            gain.gain.setValueAtTime(0.08, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-            osc.start(now);
-            osc.stop(now + 0.14);
+      // A "sq" mezőt a "by" színű bábuk támadják-e? Ha "collect" tömb van megadva, az összes támadó mezőt gyűjti.
+      function isAttacked(b, sq, by, collect) {
+        const r = sq >> 3, c = sq & 7;
+        let found = false;
+        const pr = by === 0 ? r - 1 : r + 1;
+        if (pr >= 0 && pr < 8) {
+          for (let dc = -1; dc <= 1; dc += 2) {
+            const cc = c + dc;
+            if (cc >= 0 && cc < 8 && b[pr * 8 + cc] === (P | (by << 3))) {
+              if (!collect) return true;
+              collect.push(pr * 8 + cc); found = true;
+            }
           }
-        } catch (e) {}
-      }
-
-      // --- CROSS-BROWSER ROUNDED RECT HELPER (Smart TV & Legacy Safari Safe) ---
-      function drawRoundRect(ctx, x, y, w, h, r) {
-        if (typeof ctx.roundRect === 'function') {
-          ctx.beginPath();
-          ctx.roundRect(x, y, w, h, r);
-          return;
         }
-        const radius = Math.min(r, w / 2, h / 2);
-        ctx.beginPath();
-        ctx.moveTo(x + radius, y);
-        ctx.lineTo(x + w - radius, y);
-        ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
-        ctx.lineTo(x + w, y + h - radius);
-        ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
-        ctx.lineTo(x + radius, y + h);
-        ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
-        ctx.lineTo(x, y + radius);
-        ctx.quadraticCurveTo(x, y, x + radius, y);
-        ctx.closePath();
-      }
-
-      // --- CANVAS TEXTURE GENERATORS (Logos & Nameplates) ---
-      function createFideszLogoTexture() {
-        const c = document.createElement('canvas');
-        c.width = 512;
-        c.height = 512;
-        const ctx = c.getContext('2d');
-        ctx.clearRect(0, 0, 512, 512);
-
-        ctx.beginPath();
-        ctx.arc(256, 256, 246, 0, Math.PI * 2);
-        ctx.fillStyle = '#F36F21';
-        ctx.fill();
-
-        ctx.save();
-        ctx.translate(256, 294);
-        ctx.scale(1.06, 1.0);
-        ctx.font = 'italic 900 108px "Arial Black", Impact, sans-serif';
-        ctx.fillStyle = '#FFFFFF';
-        ctx.textAlign = 'center';
-        ctx.fillText('FIDESZ', 0, 0);
-        ctx.restore();
-
-        const tex = new THREE.CanvasTexture(c);
-        tex.needsUpdate = true;
-        return tex;
-      }
-
-      function createTiszaLogoTexture() {
-        const c = document.createElement('canvas');
-        c.width = 512;
-        c.height = 512;
-        const ctx = c.getContext('2d');
-        ctx.fillStyle = '#FFFFFF';
-        ctx.beginPath();
-        ctx.arc(256, 256, 246, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Red wave
-        ctx.fillStyle = '#E63946';
-        ctx.fillRect(60, 145, 392, 65);
-        // Green wave
-        ctx.fillStyle = '#16A34A';
-        ctx.fillRect(60, 302, 392, 65);
-
-        ctx.font = '900 84px "Arial Black", Impact, sans-serif';
-        ctx.fillStyle = '#0F172A';
-        ctx.textAlign = 'center';
-        ctx.fillText('TISZA', 256, 286);
-
-        const tex = new THREE.CanvasTexture(c);
-        tex.needsUpdate = true;
-        return tex;
-      }
-
-      function createNameplateSprite(name, role, team) {
-        const c = document.createElement('canvas');
-        c.width = 512;
-        c.height = 128;
-        const ctx = c.getContext('2d');
-
-        // Pill background
-        ctx.fillStyle = 'rgba(11, 17, 32, 0.86)';
-        drawRoundRect(ctx, 16, 14, 480, 100, 22);
-        ctx.fill();
-
-        // Border color by team
-        ctx.lineWidth = 6;
-        ctx.strokeStyle = team === 'FIDESZ' ? '#F36F21' : (team === 'TISZA' ? '#22C55E' : '#94A3B8');
-        ctx.stroke();
-
-        if (team === 'TISZA') {
-          ctx.lineWidth = 3;
-          ctx.strokeStyle = '#E63946';
-          drawRoundRect(ctx, 22, 20, 468, 88, 18);
-          ctx.stroke();
+        for (let i = 0; i < 8; i++) {
+          const rr = r + KN_OFF[i][0], cc = c + KN_OFF[i][1];
+          if (rr >= 0 && rr < 8 && cc >= 0 && cc < 8 && b[rr * 8 + cc] === (N | (by << 3))) {
+            if (!collect) return true;
+            collect.push(rr * 8 + cc); found = true;
+          }
         }
-
-        // Name
-        ctx.fillStyle = '#FFFFFF';
-        ctx.font = 'bold 31px "Segoe UI", Arial, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(name, 256, 58);
-
-        // Role subtitle
-        ctx.fillStyle = team === 'FIDESZ' ? '#FDBA74' : '#86EFAC';
-        ctx.font = '600 20px "Segoe UI", Arial, sans-serif';
-        ctx.fillText(role, 256, 92);
-
-        const tex = new THREE.CanvasTexture(c);
-        const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
-        const sprite = new THREE.Sprite(mat);
-        sprite.scale.set(2.8, 0.7, 1);
-        return sprite;
+        for (let i = 0; i < 8; i++) {
+          const rr = r + KG_OFF[i][0], cc = c + KG_OFF[i][1];
+          if (rr >= 0 && rr < 8 && cc >= 0 && cc < 8 && b[rr * 8 + cc] === (K | (by << 3))) {
+            if (!collect) return true;
+            collect.push(rr * 8 + cc); found = true;
+          }
+        }
+        for (let d = 0; d < 8; d++) {
+          const dir = d < 4 ? DIAG[d] : ORTH[d - 4];
+          const t1 = d < 4 ? B : R;
+          let rr = r + dir[0], cc = c + dir[1];
+          while (rr >= 0 && rr < 8 && cc >= 0 && cc < 8) {
+            const p = b[rr * 8 + cc];
+            if (p) {
+              if ((p >> 3) === by && ((p & 7) === t1 || (p & 7) === Q)) {
+                if (!collect) return true;
+                collect.push(rr * 8 + cc); found = true;
+              }
+              break;
+            }
+            rr += dir[0]; cc += dir[1];
+          }
+        }
+        return found;
       }
 
-      const fideszLogoTex = createFideszLogoTexture();
-      const tiszaLogoTex = createTiszaLogoTexture();
+      function findKing(b, side) {
+        const code = K | (side << 3);
+        for (let i = 0; i < 64; i++) if (b[i] === code) return i;
+        return -1;
+      }
 
-      // --- THREE.JS SCENE SETUP ---
+      function inCheck(s, side) {
+        const k = findKing(s.b, side);
+        return k >= 0 && isAttacked(s.b, k, 1 - side);
+      }
+
+      function pseudoMoves(s) {
+        const b = s.b, side = s.turn, moves = [];
+        for (let sq = 0; sq < 64; sq++) {
+          const p = b[sq];
+          if (!p || (p >> 3) !== side) continue;
+          const t = p & 7, r = sq >> 3, c = sq & 7;
+          if (t === P) {
+            const dir = side === 0 ? 1 : -1, startR = side === 0 ? 1 : 6, promR = side === 0 ? 7 : 0;
+            const r1 = r + dir;
+            if (r1 < 0 || r1 > 7) continue;
+            if (!b[r1 * 8 + c]) {
+              moves.push({ from: sq, to: r1 * 8 + c, cap: 0, promo: r1 === promR });
+              if (r === startR && !b[(r + 2 * dir) * 8 + c]) {
+                moves.push({ from: sq, to: (r + 2 * dir) * 8 + c, cap: 0, dbl: true });
+              }
+            }
+            for (let dc = -1; dc <= 1; dc += 2) {
+              const cc = c + dc;
+              if (cc < 0 || cc > 7) continue;
+              const to = r1 * 8 + cc, tp = b[to];
+              if (tp) {
+                if ((tp >> 3) !== side && (tp & 7) !== K) moves.push({ from: sq, to, cap: tp, promo: r1 === promR });
+              } else if (to === s.ep) {
+                moves.push({ from: sq, to, cap: P | ((1 - side) << 3), ep: true });
+              }
+            }
+          } else if (t === N || t === K) {
+            const offs = t === N ? KN_OFF : KG_OFF;
+            for (let i = 0; i < 8; i++) {
+              const rr = r + offs[i][0], cc = c + offs[i][1];
+              if (rr < 0 || rr > 7 || cc < 0 || cc > 7) continue;
+              const to = rr * 8 + cc, tp = b[to];
+              if (!tp) moves.push({ from: sq, to, cap: 0 });
+              else if ((tp >> 3) !== side && (tp & 7) !== K) moves.push({ from: sq, to, cap: tp });
+            }
+            if (t === K && sq === side * 56 + 4) {
+              const ks = sq;
+              const rookCode = R | (side << 3);
+              if ((s.castle & (side ? 4 : 1)) && !b[ks + 1] && !b[ks + 2] && b[ks + 3] === rookCode &&
+                  !isAttacked(b, ks, 1 - side) && !isAttacked(b, ks + 1, 1 - side) && !isAttacked(b, ks + 2, 1 - side)) {
+                moves.push({ from: ks, to: ks + 2, cap: 0, castle: 1 });
+              }
+              if ((s.castle & (side ? 8 : 2)) && !b[ks - 1] && !b[ks - 2] && !b[ks - 3] && b[ks - 4] === rookCode &&
+                  !isAttacked(b, ks, 1 - side) && !isAttacked(b, ks - 1, 1 - side) && !isAttacked(b, ks - 2, 1 - side)) {
+                moves.push({ from: ks, to: ks - 2, cap: 0, castle: 2 });
+              }
+            }
+          } else {
+            const nd = t === B ? 4 : (t === R ? 4 : 8);
+            for (let d = 0; d < nd; d++) {
+              let dir;
+              if (t === B) dir = DIAG[d];
+              else if (t === R) dir = ORTH[d];
+              else dir = d < 4 ? DIAG[d] : ORTH[d - 4];
+              let rr = r + dir[0], cc = c + dir[1];
+              while (rr >= 0 && rr < 8 && cc >= 0 && cc < 8) {
+                const to = rr * 8 + cc, tp = b[to];
+                if (!tp) moves.push({ from: sq, to, cap: 0 });
+                else {
+                  if ((tp >> 3) !== side && (tp & 7) !== K) moves.push({ from: sq, to, cap: tp });
+                  break;
+                }
+                rr += dir[0]; cc += dir[1];
+              }
+            }
+          }
+        }
+        return moves;
+      }
+
+      function makeMove(s, m) {
+        const b = Int8Array.from(s.b);
+        const side = s.turn, p = b[m.from], t = p & 7;
+        let castle = s.castle, ep = -1;
+        const half = (t === P || m.cap) ? 0 : s.half + 1;
+        b[m.to] = m.promo ? (Q | (side << 3)) : p;
+        b[m.from] = 0;
+        if (m.ep) b[m.to + (side === 0 ? -8 : 8)] = 0;
+        if (m.castle === 1) { b[m.to - 1] = b[m.to + 1]; b[m.to + 1] = 0; }
+        else if (m.castle === 2) { b[m.to + 1] = b[m.to - 2]; b[m.to - 2] = 0; }
+        if (m.dbl) ep = (m.from + m.to) >> 1;
+        if (t === K) castle &= side === 0 ? ~3 : ~12;
+        castle &= ~(ROOK_RIGHTS[m.from] || 0);
+        castle &= ~(ROOK_RIGHTS[m.to] || 0);
+        return { b, turn: 1 - side, castle, ep, half };
+      }
+
+      function legalMoves(s) {
+        const out = [], side = s.turn;
+        const pm = pseudoMoves(s);
+        for (let i = 0; i < pm.length; i++) {
+          const ns = makeMove(s, pm[i]);
+          if (!inCheck(ns, side)) out.push(pm[i]);
+        }
+        return out;
+      }
+
+      function insufficientMaterial(b) {
+        let minors = 0;
+        for (let i = 0; i < 64; i++) {
+          const t = b[i] & 7;
+          if (!t || t === K) continue;
+          if (t === N || t === B) minors++;
+          else return false;
+        }
+        return minors <= 1;
+      }
+
+      // --- Bot: értékelés + alfa-béta keresés
+      const VAL = [0, 100, 320, 330, 500, 900, 20000];
+      function evalSide(s) {
+        const b = s.b;
+        let sc = 0;
+        for (let sq = 0; sq < 64; sq++) {
+          const p = b[sq];
+          if (!p) continue;
+          const t = p & 7, side = p >> 3, r = sq >> 3, c = sq & 7;
+          const cen = (3.5 - Math.abs(c - 3.5)) + (3.5 - Math.abs(r - 3.5));
+          let v = VAL[t];
+          if (t === N || t === B) v += cen * 5;
+          else if (t === P) v += (side === 0 ? r : 7 - r) * 6 + (3.5 - Math.abs(c - 3.5)) * 3;
+          else if (t === Q) v += cen * 1.5;
+          sc += side === 0 ? v : -v;
+        }
+        return s.turn === 0 ? sc : -sc;
+      }
+
+      function orderMoves(s, moves) {
+        const b = s.b;
+        return moves.map(m => {
+          let k = 0;
+          if (m.cap) k += 10 * VAL[m.cap & 7] - VAL[b[m.from] & 7] / 10;
+          if (m.promo) k += 800;
+          return { m, k };
+        }).sort((x, y) => y.k - x.k).map(x => x.m);
+      }
+
+      function quiesce(s, alpha, beta, depth) {
+        const stand = evalSide(s);
+        if (depth <= 0) return stand;
+        if (stand >= beta) return stand;
+        if (stand > alpha) alpha = stand;
+        const side = s.turn;
+        const caps = orderMoves(s, pseudoMoves(s).filter(m => m.cap));
+        for (let i = 0; i < caps.length; i++) {
+          const ns = makeMove(s, caps[i]);
+          if (inCheck(ns, side)) continue;
+          const sc = -quiesce(ns, -beta, -alpha, depth - 1);
+          if (sc >= beta) return sc;
+          if (sc > alpha) alpha = sc;
+        }
+        return alpha;
+      }
+
+      function negamax(s, depth, alpha, beta) {
+        const moves = legalMoves(s);
+        if (!moves.length) return inCheck(s, s.turn) ? -100000 - depth : 0;
+        if (s.half >= 100) return 0;
+        if (depth <= 0) return quiesce(s, alpha, beta, 3);
+        const ord = orderMoves(s, moves);
+        let best = -Infinity;
+        for (let i = 0; i < ord.length; i++) {
+          const sc = -negamax(makeMove(s, ord[i]), depth - 1, -beta, -alpha);
+          if (sc > best) best = sc;
+          if (sc > alpha) alpha = sc;
+          if (alpha >= beta) break;
+        }
+        return best;
+      }
+
+      function chooseBotMove(s, diff) {
+        const moves = legalMoves(s);
+        if (!moves.length) return null;
+        if (diff === 'EASY' && Math.random() < 0.35) return moves[Math.floor(Math.random() * moves.length)];
+        const depth = diff === 'HARD' ? 3 : (diff === 'NORMAL' ? 2 : 1);
+        const ord = orderMoves(s, moves);
+        let best = -Infinity, bestMove = ord[0];
+        let alpha = -Infinity;
+        for (let i = 0; i < ord.length; i++) {
+          // A "margin" ablakkal a közel egyenértékű lépések pontosan kiértékelődnek, így a kis véletlen zaj nem torzít;
+          // mattpontszámhoz nem adunk zajt.
+          const margin = 6;
+          let sc = -negamax(makeMove(s, ord[i]), depth - 1, -Infinity, -(alpha - margin));
+          if (Math.abs(sc) < 50000) sc += Math.random() * margin;
+          if (sc > best) { best = sc; bestMove = ord[i]; }
+          if (sc > alpha) alpha = sc;
+        }
+        return bestMove;
+      }
+      // ===== ENGINE END =====
+
+
+      // ===== KONSTANSOK =====
+      const SQ = 3.4;                                   // egy mező mérete
+      const BOARD_TOP = 0.3;
+      const ARENA = { x: 0, z: -46, half: 16 };         // a párbaj-aréna a tábla és a Parlament között
+      const TEAMS = [
+        { name: 'Narancs', css: '#F28C28', hex: 0xf28c28 },
+        { name: 'Zöld', css: '#22C55E', hex: 0x1f8a50 }
+      ];
+      const PIECE_NAMES = ['', 'Gyalog', 'Huszár', 'Futó', 'Bástya', 'Királynő', 'Király'];
+      const GLYPH = [['', '♙', '♘', '♗', '♖', '♕', '♔'], ['', '♟', '♞', '♝', '♜', '♛', '♚']];
+      // Párbaj-adatok bábutípusonként: életerő, sebesség, sebzés/lövés, tűzköz (mp)
+      const FIGHT_STATS = {
+        1: { hp: 70, speed: 9.2, dmg: 10, cd: 0.36 },
+        2: { hp: 85, speed: 12.0, dmg: 10, cd: 0.33 },
+        3: { hp: 85, speed: 10.3, dmg: 12, cd: 0.30 },
+        4: { hp: 140, speed: 7.8, dmg: 12, cd: 0.36 },
+        5: { hp: 120, speed: 11.2, dmg: 13, cd: 0.27 },
+        6: { hp: 160, speed: 9.4, dmg: 12, cd: 0.30 }
+      };
+      const HP_MULT = 1.7;
+      const DUEL_TIME = 45;
+      const EYE_HEIGHT = 1.7;
+
+      // ===== RENDERER / JELENET =====
       const canvas = document.getElementById('game-canvas');
       const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
       renderer.setSize(window.innerWidth, window.innerHeight);
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.shadowMap.enabled = true;
 
+      const SKY = 0xa9cdee;
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x0f172a);
-      scene.fog = new THREE.FogExp2(0x0f172a, 0.0105);
+      scene.background = new THREE.Color(SKY);
+      scene.fog = new THREE.FogExp2(SKY, 0.0042);
 
-      const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 220);
+      const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 500);
       camera.rotation.order = 'YXZ';
       scene.add(camera);
 
-      // Lights
-      const hemiLight = new THREE.HemisphereLight(0xbae6fd, 0x1e293b, 0.98);
-      scene.add(hemiLight);
+      scene.add(new THREE.HemisphereLight(0xdbeafe, 0x8a7f6a, 0.85));
+      const sun = new THREE.DirectionalLight(0xfff1d6, 1.0);
+      sun.position.set(45, 75, 40);
+      sun.target.position.set(0, 0, -25);
+      sun.castShadow = true;
+      sun.shadow.mapSize.width = 2048;
+      sun.shadow.mapSize.height = 2048;
+      sun.shadow.camera.left = -60;
+      sun.shadow.camera.right = 60;
+      sun.shadow.camera.top = 60;
+      sun.shadow.camera.bottom = -60;
+      sun.shadow.camera.near = 10;
+      sun.shadow.camera.far = 220;
+      sun.shadow.camera.updateProjectionMatrix();
+      scene.add(sun);
+      scene.add(sun.target);
 
-      const dirLight = new THREE.DirectionalLight(0xffffff, 1.05);
-      dirLight.position.set(28, 48, 22);
-      dirLight.castShadow = true;
-      dirLight.shadow.mapSize.width = 1024;
-      dirLight.shadow.mapSize.height = 1024;
-      scene.add(dirLight);
-
-      // Arena Floor
-      const floorGeo = new THREE.PlaneGeometry(CONFIG.ARENA_HALF * 2, CONFIG.ARENA_HALF * 2, 24, 24);
-      const floorMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85, metalness: 0.1 });
-      const floor = new THREE.Mesh(floorGeo, floorMat);
-      floor.rotation.x = -Math.PI / 2;
-      floor.receiveShadow = true;
-      scene.add(floor);
-
-      const gridHelper = new THREE.GridHelper(CONFIG.ARENA_HALF * 2, 24, 0x64748b, 0x475569);
-      gridHelper.position.y = 0.02;
-      scene.add(gridHelper);
-
-      // Central Rally Podium
-      const podiumGroup = new THREE.Group();
-      const baseStep = new THREE.Mesh(
-        new THREE.CylinderGeometry(6.5, 7.2, 0.45, 32),
-        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 })
-      );
-      baseStep.position.y = 0.225;
-      baseStep.receiveShadow = true;
-      podiumGroup.add(baseStep);
-
-      const topStep = new THREE.Mesh(
-        new THREE.CylinderGeometry(4.4, 5.0, 0.45, 32),
-        new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.5 })
-      );
-      topStep.position.y = 0.65;
-      podiumGroup.add(topStep);
-
-      const beaconRing = new THREE.Mesh(
-        new THREE.RingGeometry(4.5, 5.2, 32),
-        new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
-      );
-      beaconRing.rotation.x = -Math.PI / 2;
-      beaconRing.position.y = 0.46;
-      podiumGroup.add(beaconRing);
-      scene.add(podiumGroup);
-
-      // --- RAILWAY TRACK (Circular Track for the Single Train Bastion) ---
-      const trackGroup = new THREE.Group();
-      const railMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.25 });
-      const sleeperMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.9 });
-
-      const innerRail = new THREE.Mesh(new THREE.TorusGeometry(CONFIG.TRACK_RADIUS - 0.75, 0.08, 8, 96), railMat);
-      innerRail.rotation.x = Math.PI / 2;
-      innerRail.position.y = 0.08;
-      const outerRail = new THREE.Mesh(new THREE.TorusGeometry(CONFIG.TRACK_RADIUS + 0.75, 0.08, 8, 96), railMat);
-      outerRail.rotation.x = Math.PI / 2;
-      outerRail.position.y = 0.08;
-      trackGroup.add(innerRail, outerRail);
-
-      const sleeperCount = 96;
-      for (let i = 0; i < sleeperCount; i++) {
-        const ang = (i / sleeperCount) * Math.PI * 2;
-        const sleeper = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.07, 0.34), sleeperMat);
-        sleeper.position.set(Math.cos(ang) * CONFIG.TRACK_RADIUS, 0.035, Math.sin(ang) * CONFIG.TRACK_RADIUS);
-        sleeper.rotation.y = -ang;
-        trackGroup.add(sleeper);
-      }
-      scene.add(trackGroup);
-
-      // Railway Control Stations (North & South along the track for capturing/switching the single Train Bastion)
-      const stations = [
-        { x: 0, z: -CONFIG.TRACK_RADIUS },
-        { x: 0, z: CONFIG.TRACK_RADIUS }
-      ];
-      stations.forEach(st => {
-        const pad = new THREE.Mesh(
-          new THREE.RingGeometry(2.4, 3.3, 28),
-          new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
-        );
-        pad.rotation.x = -Math.PI / 2;
-        pad.position.set(st.x, 0.06, st.z);
-        scene.add(pad);
-
-        const signalPost = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.12, 0.14, 3.6, 10),
-          new THREE.MeshStandardMaterial({ color: 0x1e293b })
-        );
-        signalPost.position.set(st.x + 3.2, 1.8, st.z);
-        scene.add(signalPost);
-
-        const signalLight = new THREE.Mesh(
-          new THREE.SphereGeometry(0.32, 12, 12),
-          new THREE.MeshBasicMaterial({ color: 0xfacc15 })
-        );
-        signalLight.position.set(st.x + 3.2, 3.7, st.z);
-        scene.add(signalLight);
-      });
-
-      // Perimeter Walls & Tactical Cover Pillars (placed outside the R=29.5 railway corridor!)
-      const obstacles = [];
-      const wallMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
-      const coverMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.6 });
-
-      function addBoxObstacle(x, y, z, w, h, d, mat) {
-        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-        mesh.position.set(x, y, z);
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-        scene.add(mesh);
-        obstacles.push({ x, z, rx: w / 2 + 0.55, rz: d / 2 + 0.55 });
+      const stdMat = (color, o) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.8 }, o || {}));
+      function addBox(w, h, d, x, y, z, mat, parent, shadow) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+        m.position.set(x, y, z);
+        if (shadow) { m.castShadow = true; m.receiveShadow = true; }
+        (parent || scene).add(m);
+        return m;
       }
 
-      const H = CONFIG.ARENA_HALF;
-      addBoxObstacle(0, 3, -H - 1, H * 2 + 4, 6, 2, wallMat);
-      addBoxObstacle(0, 3, H + 1, H * 2 + 4, 6, 2, wallMat);
-      addBoxObstacle(-H - 1, 3, 0, 2, 6, H * 2 + 4, wallMat);
-      addBoxObstacle(H + 1, 3, 0, 2, 6, H * 2 + 4, wallMat);
-
-      // Cover blocks inside (R <= 21) and outside (R >= 38) the railway track
-      const coverCoords = [
-        [-14, -14], [14, -14], [-14, 14], [14, 14],
-        [0, -19], [0, 19], [-19, 0], [19, 0],
-        [-33, -27], [33, -27], [-33, 27], [33, 27]
-      ];
-      coverCoords.forEach(([cx, cz]) => {
-        addBoxObstacle(cx, 1.3, cz, 3.4, 2.6, 3.4, coverMat);
-      });
-
-      // Team Bases with Logos
-      const fideszBanner = new THREE.Mesh(
-        new THREE.BoxGeometry(1.2, 5.5, 10),
-        new THREE.MeshStandardMaterial({ color: 0xf36f21, emissive: 0x7c2d12, emissiveIntensity: 0.45 })
-      );
-      fideszBanner.position.set(-H + 1.5, 2.75, 0);
-      scene.add(fideszBanner);
-
-      const fideszBaseLogo = new THREE.Mesh(
-        new THREE.CircleGeometry(2.4, 32),
-        new THREE.MeshBasicMaterial({ map: fideszLogoTex, transparent: true })
-      );
-      fideszBaseLogo.rotation.y = Math.PI / 2;
-      fideszBaseLogo.position.set(-H + 2.2, 3.1, 0);
-      scene.add(fideszBaseLogo);
-
-      const tiszaBannerGroup = new THREE.Group();
-      const tRed = new THREE.Mesh(
-        new THREE.BoxGeometry(1.2, 5.5, 3.33),
-        new THREE.MeshStandardMaterial({ color: 0xe63946, emissive: 0x7f1d1d, emissiveIntensity: 0.4 })
-      );
-      tRed.position.z = -3.33;
-      const tWhite = new THREE.Mesh(
-        new THREE.BoxGeometry(1.2, 5.5, 3.34),
-        new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0x475569, emissiveIntensity: 0.25 })
-      );
-      const tGreen = new THREE.Mesh(
-        new THREE.BoxGeometry(1.2, 5.5, 3.33),
-        new THREE.MeshStandardMaterial({ color: 0x16a34a, emissive: 0x14532d, emissiveIntensity: 0.4 })
-      );
-      tGreen.position.z = 3.33;
-      tiszaBannerGroup.add(tRed, tWhite, tGreen);
-      tiszaBannerGroup.position.set(H - 1.5, 2.75, 0);
-      scene.add(tiszaBannerGroup);
-
-      const tiszaBaseLogo = new THREE.Mesh(
-        new THREE.CircleGeometry(2.4, 32),
-        new THREE.MeshBasicMaterial({ map: tiszaLogoTex, transparent: true })
-      );
-      tiszaBaseLogo.rotation.y = -Math.PI / 2;
-      tiszaBaseLogo.position.set(H - 2.2, 3.1, 0);
-      scene.add(tiszaBaseLogo);
-
-      // --- SINGLE ARMORED TRAIN BASTION ("MOZGÓ BÁSTYA" - ONLY ONE!) ---
-      const trainGroup = new THREE.Group();
-
-      // Locomotive (Front Engine)
-      const locoBodyMat = new THREE.MeshStandardMaterial({ color: 0xf36f21, roughness: 0.4, metalness: 0.35 });
-      const locoTrimMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
-      const locoDarkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5, metalness: 0.6 });
-
-      const locoChassis = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.5, 5.2), locoDarkMat);
-      locoChassis.position.set(0, 0.45, 2.6);
-      trainGroup.add(locoChassis);
-
-      const locoNose = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.5, 3.2), locoBodyMat);
-      locoNose.position.set(0, 1.4, 3.3);
-      locoNose.castShadow = true;
-      trainGroup.add(locoNose);
-
-      const locoStripe = new THREE.Mesh(new THREE.BoxGeometry(2.16, 0.32, 3.25), locoTrimMat);
-      locoStripe.position.set(0, 1.4, 3.3);
-      trainGroup.add(locoStripe);
-
-      const smokestack = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.75, 12), locoDarkMat);
-      smokestack.position.set(0, 2.45, 4.1);
-      trainGroup.add(smokestack);
-
-      // Driver Cab (Open-top / windowed cab where Lázár "MÁV-os" János or Vitézy Dávid drives)
-      const cabBack = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.0, 0.25), locoBodyMat);
-      cabBack.position.set(0, 1.65, 0.3);
-      const cabRoof = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.18, 1.8), locoDarkMat);
-      cabRoof.position.set(0, 2.7, 1.0);
-      trainGroup.add(cabBack, cabRoof);
-
-      // Driver Character Figure inside the Locomotive Cab
-      const driverGroup = new THREE.Group();
-      const driverTorso = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.28, 0.25, 0.9, 12),
-        new THREE.MeshStandardMaterial({ color: 0x1e3a8a })
-      );
-      driverTorso.position.y = 1.35;
-      const driverHead = new THREE.Mesh(
-        new THREE.SphereGeometry(0.22, 14, 14),
-        new THREE.MeshStandardMaterial({ color: 0xfde68a })
-      );
-      driverHead.position.y = 1.98;
-      const driverCap = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.25, 0.25, 0.12, 12),
-        new THREE.MeshStandardMaterial({ color: 0xdc2626 })
-      );
-      driverCap.position.y = 2.18;
-      driverGroup.add(driverTorso, driverHead, driverCap);
-      driverGroup.position.set(0, 0.25, 1.05);
-      trainGroup.add(driverGroup);
-
-      // Driver Nameplate Sprite (swaps between Lázár "MÁV-os" János and Vitézy Dávid)
-      const spriteLazar = createNameplateSprite('🚂 Lázár „MÁV-os” János', 'FIDESZ • Mozgó Bástya Vezető', 'FIDESZ');
-      spriteLazar.position.set(0, 3.65, 1.1);
-      spriteLazar.scale.set(3.4, 0.85, 1);
-
-      const spriteVitezy = createNameplateSprite('🚂 Vitézy Dávid', 'TISZA • Mozgó Bástya Vezető', 'TISZA');
-      spriteVitezy.position.set(0, 3.65, 1.1);
-      spriteVitezy.scale.set(3.4, 0.85, 1);
-      trainGroup.add(spriteLazar, spriteVitezy);
-
-      // Armored Bastion Wagon ("Bástya Vagon" behind the locomotive)
-      const bastionChassis = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.5, 5.4), locoDarkMat);
-      bastionChassis.position.set(0, 0.45, -3.1);
-      trainGroup.add(bastionChassis);
-
-      const bastionHull = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.85, 5.0), locoBodyMat);
-      bastionHull.position.set(0, 1.55, -3.1);
-      bastionHull.castShadow = true;
-      trainGroup.add(bastionHull);
-
-      // Bastion Battlements (Crenellations on top of the armored wagon)
-      for (let bz = -5.2; bz <= -1.0; bz += 1.05) {
-        const merlonL = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.45, 0.55), locoTrimMat);
-        merlonL.position.set(-1.1, 2.68, bz);
-        const merlonR = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.45, 0.55), locoTrimMat);
-        merlonR.position.set(1.1, 2.68, bz);
-        trainGroup.add(merlonL, merlonR);
+      // ===== TÉR (burkolat, pázsit, fák, zászlók) =====
+      function makeTileTexture() {
+        const c = document.createElement('canvas');
+        c.width = 128; c.height = 128;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#d4ccb6';
+        ctx.fillRect(0, 0, 128, 128);
+        ctx.strokeStyle = '#b8ae94';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(1.5, 1.5, 125, 125);
+        ctx.fillStyle = 'rgba(0,0,0,0.03)';
+        for (let i = 0; i < 40; i++) ctx.fillRect(Math.random() * 128, Math.random() * 128, 3, 3);
+        const t = new THREE.CanvasTexture(c);
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.repeat.set(150, 150);
+        return t;
       }
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ map: makeTileTexture(), roughness: 0.95 }));
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = true;
+      scene.add(ground);
 
-      // Bastion Roof Turret
-      const bastionTurret = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.8, 0.65, 16), locoDarkMat);
-      bastionTurret.position.set(0, 2.75, -3.1);
-      trainGroup.add(bastionTurret);
-
-      // Side Logos on the Bastion Wagon
-      const trainLogoLeft = new THREE.Mesh(
-        new THREE.CircleGeometry(0.82, 24),
-        new THREE.MeshBasicMaterial({ map: fideszLogoTex, transparent: true })
-      );
-      trainLogoLeft.rotation.y = -Math.PI / 2;
-      trainLogoLeft.position.set(-1.23, 1.58, -3.1);
-
-      const trainLogoRight = new THREE.Mesh(
-        new THREE.CircleGeometry(0.82, 24),
-        new THREE.MeshBasicMaterial({ map: fideszLogoTex, transparent: true })
-      );
-      trainLogoRight.rotation.y = Math.PI / 2;
-      trainLogoRight.position.set(1.23, 1.58, -3.1);
-      trainGroup.add(trainLogoLeft, trainLogoRight);
-
-      scene.add(trainGroup);
-
-      function applyTrainTeamVisuals(team) {
-        state.trainTeam = team;
-        if (team === 'FIDESZ') {
-          locoBodyMat.color.setHex(0xf36f21);
-          locoTrimMat.color.setHex(0xffffff);
-          trainLogoLeft.material.map = fideszLogoTex;
-          trainLogoRight.material.map = fideszLogoTex;
-          spriteLazar.visible = true;
-          spriteVitezy.visible = false;
-          document.getElementById('train-driver-hud').textContent = '🚂 Mozgó Bástya: Lázár „MÁV-os” János (FIDESZ)';
-          document.getElementById('train-driver-hud').style.color = '#F36F21';
-        } else {
-          locoBodyMat.color.setHex(0x16a34a);
-          locoTrimMat.color.setHex(0xe63946);
-          trainLogoLeft.material.map = tiszaLogoTex;
-          trainLogoRight.material.map = tiszaLogoTex;
-          spriteLazar.visible = false;
-          spriteVitezy.visible = true;
-          document.getElementById('train-driver-hud').textContent = '🚂 Mozgó Bástya: Vitézy Dávid (TISZA)';
-          document.getElementById('train-driver-hud').style.color = '#22C55E';
-        }
-        trainLogoLeft.material.needsUpdate = true;
-        trainLogoRight.material.needsUpdate = true;
+      function flatPlane(w, d, x, z, color, y) {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), stdMat(color, { roughness: 0.95 }));
+        m.rotation.x = -Math.PI / 2;
+        m.position.set(x, y, z);
+        m.receiveShadow = true;
+        scene.add(m);
+        return m;
       }
+      flatPlane(15, 96, 0, -70, 0xbdb39a, 0.012);                 // sétány a Parlament felé
+      flatPlane(46, 70, -41, -66, 0x5f9150, 0.014);               // pázsit balra
+      flatPlane(46, 70, 41, -66, 0x5f9150, 0.014);                // pázsit jobbra
+      flatPlane(30, 30, -44, 18, 0x5f9150, 0.014);
+      flatPlane(30, 30, 44, 18, 0x5f9150, 0.014);
 
-      // First-Person Viewmodel Weapon
-      const weaponGroup = new THREE.Group();
-      const gunBody = new THREE.Mesh(
-        new THREE.BoxGeometry(0.14, 0.16, 0.58),
-        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.3 })
-      );
-      const gunAccent = new THREE.Mesh(
-        new THREE.BoxGeometry(0.15, 0.05, 0.42),
-        new THREE.MeshStandardMaterial({ color: 0xf36f21, emissive: 0xf36f21, emissiveIntensity: 0.45 })
-      );
-      gunAccent.position.y = 0.06;
-      weaponGroup.add(gunBody, gunAccent);
-      weaponGroup.position.set(0.32, -0.28, -0.52);
-      camera.add(weaponGroup);
-
-      // --- ENTITIES (ONLY NAMED ROSTER FIGURES & CITIZENS) ---
-      const agents = [];
-      const citizens = [];
-      const projectiles = [];
-      const shockwaves = [];
-
-      function getTeamColor(team) {
-        if (team === 'FIDESZ') return 0xf36f21;
-        if (team === 'TISZA') return 0x16a34a;
-        return 0x94a3b8;
-      }
-
-      function createCharacterMesh(team, isCitizen, personInfo) {
+      function addTree(x, z, s) {
         const g = new THREE.Group();
-        const col = getTeamColor(team);
-        const bodyMat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.5 });
-        const headMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.6 });
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35 * s, 0.5 * s, 3.2 * s, 8), stdMat(0x5b3a1e));
+        trunk.position.y = 1.6 * s;
+        trunk.castShadow = true;
+        const crown1 = new THREE.Mesh(new THREE.SphereGeometry(2.4 * s, 12, 10), stdMat(0x2f7d3a));
+        crown1.position.y = 4.4 * s;
+        crown1.castShadow = true;
+        const crown2 = new THREE.Mesh(new THREE.SphereGeometry(1.7 * s, 12, 10), stdMat(0x3b8f46));
+        crown2.position.set(0.9 * s, 5.5 * s, 0.4 * s);
+        g.add(trunk, crown1, crown2);
+        g.position.set(x, 0, z);
+        scene.add(g);
+      }
+      [[-24, -24], [24, -24], [-30, -8], [30, -8], [-26, 14], [26, 14], [-52, -50], [52, -50], [-40, -84], [40, -84],
+       [-62, -66], [62, -66], [-30, -62], [30, -62], [-60, 20], [60, 20], [-20, 30], [20, 30]].forEach(([x, z], i) => addTree(x, z, 0.9 + (i % 3) * 0.12));
 
-        const torsoH = isCitizen ? 1.0 : 1.18;
-        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, torsoH, 12), bodyMat);
-        torso.position.y = torsoH / 2 + 0.35;
-        torso.castShadow = true;
-        g.add(torso);
+      function addLamp(x, z) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 5, 8), stdMat(0x1f2937, { metalness: 0.5 }));
+        post.position.set(x, 2.5, z);
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.4, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff2b0 }));
+        bulb.position.set(x, 5.2, z);
+        scene.add(post, bulb);
+      }
+      for (let z = -30; z >= -100; z -= 14) { addLamp(-9, z); addLamp(9, z); }
+      [[-17, 17], [17, 17], [-17, -17], [17, -17]].forEach(([x, z]) => addLamp(x, z));
 
-        if (!isCitizen && team === 'TISZA') {
-          const redBand = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.335, 0.315, 0.28, 12),
-            new THREE.MeshStandardMaterial({ color: 0xe63946, roughness: 0.4 })
-          );
-          redBand.position.y = torsoH * 0.72 + 0.35;
-          g.add(redBand);
-        } else if (!isCitizen && team === 'FIDESZ') {
-          const whiteBand = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.335, 0.315, 0.24, 12),
-            new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 })
-          );
-          whiteBand.position.y = torsoH * 0.72 + 0.35;
-          g.add(whiteBand);
+      function addFlag(x, z) {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 16, 8), stdMat(0xe5e7eb, { metalness: 0.6 }));
+        pole.position.set(x, 8, z);
+        scene.add(pole);
+        [0xce2939, 0xf5f5f5, 0x477050].forEach((col, i) => {
+          const st = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 0.95), new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide }));
+          st.position.set(x + 2.3, 15.2 - i * 0.95, z);
+          scene.add(st);
+        });
+      }
+      addFlag(-38, -30);
+      addFlag(38, -30);
+
+      // ===== A PARLAMENT (procedurális, stilizált) =====
+      function makeFacadeCanvas() {
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#e8dfc6';
+        ctx.fillRect(0, 0, 256, 256);
+        ctx.fillStyle = '#d3c8a8';
+        ctx.fillRect(0, 118, 256, 8);
+        ctx.fillRect(0, 248, 256, 8);
+        for (let row = 0; row < 2; row++) {
+          const y0 = row === 0 ? 150 : 24;
+          for (let col = 0; col < 4; col++) {
+            const x0 = 18 + col * 62;
+            ctx.fillStyle = '#2b3a55';
+            ctx.beginPath();
+            ctx.moveTo(x0, y0 + 84);
+            ctx.lineTo(x0, y0 + 30);
+            ctx.quadraticCurveTo(x0 + 12, y0 - 6, x0 + 24, y0 + 30);
+            ctx.lineTo(x0 + 24, y0 + 84);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = '#b9aa80';
+            ctx.lineWidth = 4;
+            ctx.stroke();
+            ctx.fillStyle = 'rgba(255,255,255,0.18)';
+            ctx.fillRect(x0 + 4, y0 + 34, 6, 40);
+          }
+        }
+        return c;
+      }
+      const facadeCanvas = makeFacadeCanvas();
+      function wallMat(repeatX, repeatY) {
+        const t = new THREE.CanvasTexture(facadeCanvas);
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.repeat.set(repeatX, repeatY || 1);
+        return new THREE.MeshStandardMaterial({ map: t, roughness: 0.85 });
+      }
+      function prism(len, base, h, mat) {
+        const sh = new THREE.Shape();
+        sh.moveTo(-base / 2, 0);
+        sh.lineTo(base / 2, 0);
+        sh.lineTo(0, h);
+        sh.lineTo(-base / 2, 0);
+        const geo = new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false });
+        geo.rotateY(Math.PI / 2);
+        geo.translate(-len / 2, 0, 0);
+        return new THREE.Mesh(geo, mat);
+      }
+
+      function buildParliament() {
+        const g = new THREE.Group();
+        g.position.set(0, 0, -122);
+        const stone = stdMat(0xd9cfb4);
+        const roof = stdMat(0x5f8f8a, { roughness: 0.55, metalness: 0.15 });
+        const gold = stdMat(0xe0b84a, { metalness: 0.7, roughness: 0.3 });
+        const domeMat = stdMat(0x9aa8b4, { metalness: 0.25, roughness: 0.5 });
+
+        addBox(158, 1.4, 34, 0, 0.7, 4, stone, g);                                 // lábazat
+        addBox(150, 17, 26, 0, 8.5, 0, wallMat(12.5, 1), g);                       // főépület
+        addBox(26, 15, 18, -62, 7.5, 16, wallMat(2.2, 1), g);                      // bal szárny
+        addBox(26, 15, 18, 62, 7.5, 16, wallMat(2.2, 1), g);                       // jobb szárny
+        addBox(36, 19, 10, 0, 9.5, 17, wallMat(3, 1), g);                          // középső előrész
+        for (let i = 0; i < 6; i++) addBox(34 - i * 0.4, 0.45, 5 - i * 0.2 + 6, 0, 0.2 + i * 0.45, 24 + i * 0.7, stone, g); // lépcső
+
+        let r = prism(150, 27, 10, roof); r.position.set(0, 17, 0); g.add(r);       // főtető
+        r = prism(26, 19, 7, roof); r.position.set(-62, 15, 16); g.add(r);
+        r = prism(26, 19, 7, roof); r.position.set(62, 15, 16); g.add(r);
+        r = prism(36, 11, 6, roof); r.position.set(0, 19, 17); g.add(r);
+
+        // Kupola
+        const drum = new THREE.Mesh(new THREE.CylinderGeometry(9, 9.6, 10, 28), stone);
+        drum.position.set(0, 22, 0);
+        g.add(drum);
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(9.4, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), domeMat);
+        dome.position.set(0, 27, 0);
+        g.add(dome);
+        const lantern = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.8, 6, 16), stone);
+        lantern.position.set(0, 39, 0);
+        g.add(lantern);
+        const spire = new THREE.Mesh(new THREE.ConeGeometry(2.0, 14, 16), gold);
+        spire.position.set(0, 49, 0);
+        g.add(spire);
+        for (let i = 0; i < 12; i++) {                                              // kupolagordák
+          const a = (i / 12) * Math.PI * 2;
+          const rib = new THREE.Mesh(new THREE.BoxGeometry(0.5, 9.6, 0.5), stone);
+          rib.position.set(Math.cos(a) * 9.7, 22, Math.sin(a) * 9.7);
+          g.add(rib);
         }
 
-        const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 14), headMat);
-        head.position.y = torsoH + 0.62;
-        head.castShadow = true;
-        g.add(head);
+        // Tornyok
+        [[-74, 0], [74, 0], [-74, 24], [74, 24], [-22, 24], [22, 24]].forEach(([x, z]) => {
+          const h = (x === -22 || x === 22) ? 28 : 26;
+          const tw = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 3.1, h, 14), stone);
+          tw.position.set(x, h / 2, z);
+          g.add(tw);
+          const cone = new THREE.Mesh(new THREE.ConeGeometry(3.7, 12, 14), roof);
+          cone.position.set(x, h + 6, z);
+          g.add(cone);
+          const tip = new THREE.Mesh(new THREE.SphereGeometry(0.6, 8, 6), gold);
+          tip.position.set(x, h + 12.4, z);
+          g.add(tip);
+        });
 
-        if (!isCitizen && personInfo) {
-          const visor = new THREE.Mesh(
-            new THREE.BoxGeometry(0.34, 0.1, 0.22),
-            new THREE.MeshBasicMaterial({ color: 0xffffff })
-          );
-          visor.position.set(0, torsoH + 0.64, 0.15);
-          g.add(visor);
-
-          // Floating Nameplate with Exact Person's Name & Role
-          const sprite = createNameplateSprite(personInfo.name, personInfo.role, team);
-          sprite.position.set(0, torsoH + 1.38, 0);
-          g.add(sprite);
-
-          // 3D Health Bar above head
-          const hpBg = new THREE.Mesh(
-            new THREE.PlaneGeometry(1.0, 0.12),
-            new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide })
-          );
-          hpBg.position.set(0, torsoH + 0.98, 0);
-          const hpFill = new THREE.Mesh(
-            new THREE.PlaneGeometry(0.94, 0.08),
-            new THREE.MeshBasicMaterial({ color: team === 'FIDESZ' ? 0xf36f21 : 0x22c55e, side: THREE.DoubleSide })
-          );
-          hpFill.position.set(0, 0, 0.01);
-          hpBg.add(hpFill);
-          g.add(hpBg);
-          g.userData.hpBar = hpBg;
-          g.userData.hpFill = hpFill;
+        // Gótikus tornyocskák a tetőél mentén
+        for (let x = -72; x <= 72; x += 6) {
+          [-12.5, 12.5].forEach(z => {
+            const c = new THREE.Mesh(new THREE.ConeGeometry(0.75, 4.5, 6), stone);
+            c.position.set(x, 19.5, z);
+            g.add(c);
+          });
         }
+        scene.add(g);
+      }
+      buildParliament();
 
-        g.userData.bodyMat = bodyMat;
+      // ===== SAKKTÁBLA =====
+      const boardGroup = new THREE.Group();
+      scene.add(boardGroup);
+      const tiles = [];
+      const tileMats = [];
+      const tileGeo = new THREE.BoxGeometry(SQ, 0.3, SQ);
+      for (let sq = 0; sq < 64; sq++) {
+        const r = sq >> 3, c = sq & 7;
+        const dark = (r + c) % 2 === 0;
+        const mat = new THREE.MeshStandardMaterial({ color: dark ? 0x4b5563 : 0xefe6d2, roughness: 0.45, metalness: 0.05 });
+        const m = new THREE.Mesh(tileGeo, mat);
+        m.position.set((c - 3.5) * SQ, 0.15, (3.5 - r) * SQ);
+        m.receiveShadow = true;
+        m.userData.sq = sq;
+        boardGroup.add(m);
+        tiles.push(m);
+        tileMats.push(mat);
+      }
+      const frameW = 8 * SQ + 3.2;
+      addBox(frameW, 0.56, frameW, 0, 0.0, 0, stdMat(0x4a2f1b, { roughness: 0.6 }), boardGroup, true);
+      addBox(frameW, 0.7, 0.8, 0, 0.1, frameW / 2 - 0.4, stdMat(0x3a2414), boardGroup);
+      addBox(frameW, 0.7, 0.8, 0, 0.1, -frameW / 2 + 0.4, stdMat(0x3a2414), boardGroup);
+      addBox(0.8, 0.7, frameW, frameW / 2 - 0.4, 0.1, 0, stdMat(0x3a2414), boardGroup);
+      addBox(0.8, 0.7, frameW, -frameW / 2 + 0.4, 0.1, 0, stdMat(0x3a2414), boardGroup);
+
+      // Lépésjelölők: pötty (sima lépés) és gyűrű (párbaj-lépés)
+      const dotGeo = new THREE.CircleGeometry(0.55, 20);
+      const ringGeo = new THREE.RingGeometry(1.0, 1.4, 28);
+      const markerDot = [], markerRing = [];
+      for (let sq = 0; sq < 64; sq++) {
+        const x = ((sq & 7) - 3.5) * SQ, z = (3.5 - (sq >> 3)) * SQ;
+        const d = new THREE.Mesh(dotGeo, new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.9 }));
+        d.rotation.x = -Math.PI / 2; d.position.set(x, BOARD_TOP + 0.04, z); d.visible = false;
+        const rg = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.95, side: THREE.DoubleSide }));
+        rg.rotation.x = -Math.PI / 2; rg.position.set(x, BOARD_TOP + 0.05, z); rg.visible = false;
+        scene.add(d, rg);
+        markerDot.push(d); markerRing.push(rg);
+      }
+      const selRing = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.55, 28), new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide }));
+      selRing.rotation.x = -Math.PI / 2;
+      selRing.visible = false;
+      scene.add(selRing);
+
+      // ===== BÁBUK =====
+      const geoCache = {};
+      function G(key, fn) { return geoCache[key] || (geoCache[key] = fn()); }
+      const lathe = pts => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), 22);
+      const pieceMats = [
+        new THREE.MeshStandardMaterial({ color: 0xf0903a, roughness: 0.32, metalness: 0.2 }),
+        new THREE.MeshStandardMaterial({ color: 0x238b53, roughness: 0.32, metalness: 0.2 })
+      ];
+      const colliderMat = new THREE.MeshBasicMaterial({ visible: false });
+
+      function buildPieceMesh(type, side) {
+        const g = new THREE.Group();
+        const mat = pieceMats[side];
+        const add = (geo, x, y, z) => {
+          const m = new THREE.Mesh(geo, mat);
+          m.position.set(x, y, z);
+          m.castShadow = true;
+          g.add(m);
+          return m;
+        };
+        add(G('base', () => lathe([[0, 0], [1.2, 0], [1.2, 0.2], [1.0, 0.32], [1.0, 0.42], [0, 0.42]])), 0, 0, 0);
+        if (type === 1) {
+          add(G('pawnBody', () => lathe([[0, 0.4], [0.7, 0.4], [0.55, 0.8], [0.38, 1.35], [0.52, 1.5], [0, 1.5]])), 0, 0, 0);
+          add(G('sph.5', () => new THREE.SphereGeometry(0.5, 16, 12)), 0, 1.85, 0);
+        } else if (type === 4) {
+          add(G('rookBody', () => lathe([[0, 0.4], [0.82, 0.4], [0.66, 1.2], [0.62, 2.1], [0.86, 2.25], [0.86, 2.7], [0, 2.7]])), 0, 0, 0);
+          const mer = G('merlon', () => new THREE.BoxGeometry(0.38, 0.5, 0.38));
+          [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]].forEach(([x, z]) => add(mer, x, 2.95, z));
+        } else if (type === 3) {
+          add(G('bishopBody', () => lathe([[0, 0.4], [0.74, 0.4], [0.46, 1.0], [0.38, 2.0], [0.56, 2.15], [0, 2.15]])), 0, 0, 0);
+          const head = add(G('sph.5', () => new THREE.SphereGeometry(0.5, 16, 12)), 0, 2.7, 0);
+          head.scale.set(1, 1.5, 1);
+          add(G('sph.16', () => new THREE.SphereGeometry(0.16, 10, 8)), 0, 3.55, 0);
+        } else if (type === 5) {
+          add(G('queenBody', () => lathe([[0, 0.4], [0.86, 0.4], [0.5, 1.2], [0.42, 2.3], [0.72, 2.5], [0.72, 2.7], [0, 2.7]])), 0, 0, 0);
+          add(G('sph.5', () => new THREE.SphereGeometry(0.5, 16, 12)), 0, 3.1, 0);
+          const bead = G('sph.13', () => new THREE.SphereGeometry(0.14, 8, 6));
+          for (let i = 0; i < 7; i++) {
+            const a = (i / 7) * Math.PI * 2;
+            add(bead, Math.cos(a) * 0.62, 2.95, Math.sin(a) * 0.62);
+          }
+          add(G('sph.2', () => new THREE.SphereGeometry(0.2, 10, 8)), 0, 3.7, 0);
+        } else if (type === 6) {
+          add(G('kingBody', () => lathe([[0, 0.4], [0.9, 0.4], [0.52, 1.3], [0.45, 2.6], [0.74, 2.8], [0.74, 3.0], [0, 3.0]])), 0, 0, 0);
+          add(G('crossV', () => new THREE.BoxGeometry(0.28, 1.05, 0.28)), 0, 3.5, 0);
+          add(G('crossH', () => new THREE.BoxGeometry(0.85, 0.28, 0.28)), 0, 3.65, 0);
+        } else if (type === 2) {
+          add(G('knightBase', () => lathe([[0, 0.4], [0.8, 0.4], [0.6, 0.9], [0, 0.9]])), 0, 0, 0);
+          const neck = add(G('kNeck', () => new THREE.BoxGeometry(0.8, 1.5, 0.7)), 0, 1.6, 0.05);
+          neck.rotation.x = 0.28;
+          add(G('kHead', () => new THREE.BoxGeometry(0.7, 0.62, 1.3)), 0, 2.45, 0.42);
+          add(G('kSnout', () => new THREE.BoxGeometry(0.55, 0.45, 0.55)), 0, 2.28, 1.05);
+          add(G('kEar', () => new THREE.BoxGeometry(0.18, 0.42, 0.2)), -0.22, 2.9, 0.05);
+          add(G('kEar', () => new THREE.BoxGeometry(0.18, 0.42, 0.2)), 0.22, 2.9, 0.05);
+          const mane = add(G('kMane', () => new THREE.BoxGeometry(0.14, 1.3, 0.34)), 0, 2.1, -0.32);
+          mane.rotation.x = 0.28;
+          g.rotation.y = side === 0 ? Math.PI : 0;                                // a lovak az ellenfél felé néznek
+        }
+        const col = new THREE.Mesh(G('collider', () => new THREE.CylinderGeometry(1.3, 1.3, 3.8, 8)), colliderMat);
+        col.position.y = 1.9;
+        g.add(col);
+        g.userData.collider = col;
+        g.userData.type = type;
+        g.userData.side = side;
         return g;
       }
 
-      function spawnEntities() {
-        agents.forEach(a => scene.remove(a.mesh));
-        citizens.forEach(c => scene.remove(c.mesh));
-        projectiles.forEach(p => scene.remove(p.mesh));
-        shockwaves.forEach(s => scene.remove(s.mesh));
-        agents.length = 0;
-        citizens.length = 0;
-        projectiles.length = 0;
-        shockwaves.length = 0;
+      const meshAt = new Array(64).fill(null);
+      function sqPos(sq) { return new THREE.Vector3(((sq & 7) - 3.5) * SQ, BOARD_TOP, (3.5 - (sq >> 3)) * SQ); }
+      function placePiece(sq, code) {
+        const m = buildPieceMesh(code & 7, code >> 3);
+        m.position.copy(sqPos(sq));
+        m.userData.sq = sq;
+        m.userData.code = code;
+        scene.add(m);
+        meshAt[sq] = m;
+      }
+      function removePieceMesh(sq) {
+        if (meshAt[sq]) { scene.remove(meshAt[sq]); meshAt[sq] = null; }
+      }
+      function syncPieces(state) {
+        for (let sq = 0; sq < 64; sq++) {
+          const code = state.b[sq], m = meshAt[sq];
+          if (m && m.userData.code !== code) removePieceMesh(sq);
+          if (code && !meshAt[sq]) placePiece(sq, code);
+        }
+      }
 
-        // Spawn ALL 13 FIDESZ Roster Members (and ONLY them!)
-        ROSTER_FIDESZ.forEach((person, idx) => {
-          const mesh = createCharacterMesh('FIDESZ', false, person);
-          const row = idx % 5;
-          const col = Math.floor(idx / 5);
-          const spawnX = -38 + col * 3.2;
-          const spawnZ = (row - 2) * 5.2;
-          mesh.position.set(spawnX, 0, spawnZ);
-          scene.add(mesh);
-          agents.push({
-            name: person.name,
-            role: person.role,
-            team: 'FIDESZ',
-            isEnemy: state.playerTeam !== 'FIDESZ',
-            mesh,
-            hp: 100,
-            alive: true,
-            respawnTimer: 0,
-            fireTimer: 1.2 + Math.random() * 2.5,
-            megaTimer: 2.5 + Math.random() * 3.5,
-            wanderAngle: Math.random() * Math.PI * 2
-          });
+      // ===== PÁRBAJ-ARÉNA =====
+      const arenaObstacles = [];
+      (function buildArena() {
+        const { x: ax, z: az, half: h } = ARENA;
+        const floor = new THREE.Mesh(new THREE.PlaneGeometry(h * 2 + 2, h * 2 + 2), stdMat(0x8e8a7c, { roughness: 0.9 }));
+        floor.rotation.x = -Math.PI / 2; floor.position.set(ax, 0.03, az); floor.receiveShadow = true;
+        scene.add(floor);
+        const ring = new THREE.Mesh(new THREE.RingGeometry(5.6, 6.1, 40), new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide }));
+        ring.rotation.x = -Math.PI / 2; ring.position.set(ax, 0.05, az);
+        scene.add(ring);
+        const wm = stdMat(0x6b6558, { roughness: 0.8 });
+        const WH = 2.6;
+        const box = (cx, cz, w, d, ht, mat) => {
+          addBox(w, ht, d, cx, ht / 2, cz, mat, scene, true);
+          arenaObstacles.push({ x: cx, z: cz, hx: w / 2, hz: d / 2, top: ht });
+        };
+        box(ax, az - h - 1, h * 2 + 4, 2, WH, wm);
+        box(ax, az + h + 1, h * 2 + 4, 2, WH, wm);
+        box(ax - h - 1, az, 2, h * 2 + 4, WH, wm);
+        box(ax + h + 1, az, 2, h * 2 + 4, WH, wm);
+        const cm = stdMat(0x7c8798, { roughness: 0.7 });
+        [[-8, -4, 3.4, 3.4], [8, -4, 3.4, 3.4], [0, 0, 2.6, 6], [-9, 6, 4.2, 2.4], [9, 6, 4.2, 2.4], [0, -9, 5, 2]]
+          .forEach(([dx, dz, w, d]) => box(ax + dx, az + dz, w, d, 2.3, cm));
+        // narancs és zöld sarokzászlók
+        [[-h + 1, h - 1, 0xf28c28], [h - 1, h - 1, 0xf28c28], [-h + 1, -h + 1, 0x22c55e], [h - 1, -h + 1, 0x22c55e]].forEach(([dx, dz, col]) => {
+          const b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 4.2, 0.5), new THREE.MeshBasicMaterial({ color: col }));
+          b.position.set(ax + dx, 2.1, az + dz);
+          scene.add(b);
         });
+      })();
 
-        // Spawn ALL 14 TISZA Roster Members (and ONLY them!)
-        ROSTER_TISZA.forEach((person, idx) => {
-          const mesh = createCharacterMesh('TISZA', false, person);
-          const row = idx % 5;
-          const col = Math.floor(idx / 5);
-          const spawnX = 38 - col * 3.2;
-          const spawnZ = (row - 2) * 5.0;
-          mesh.position.set(spawnX, 0, spawnZ);
-          scene.add(mesh);
-          agents.push({
-            name: person.name,
-            role: person.role,
-            team: 'TISZA',
-            isEnemy: state.playerTeam !== 'TISZA',
-            mesh,
-            hp: 100,
-            alive: true,
-            respawnTimer: 0,
-            fireTimer: 1.2 + Math.random() * 2.5,
-            megaTimer: 2.5 + Math.random() * 3.5,
-            wanderAngle: Math.random() * Math.PI * 2
-          });
-        });
+      // ===== ÁLLAPOT =====
+      const ui = id => document.getElementById(id);
+      let mode = 'MENU'; // MENU, CHESS, DUEL
+      const game = { state: null, playerSide: 0, diff: 'NORMAL', phase: 'MENU', captured: [[], []], lastMove: null, selected: -1, moves: [], menuSide: 0 };
+      const orbit = { yaw: 0, pitch: 0.92, dist: 30, target: new THREE.Vector3(0, 0, -4) };
+      const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-        // Spawn Neutral Citizens in the central square
-        for (let i = 0; i < CONFIG.CITIZEN_COUNT; i++) {
-          const mesh = createCharacterMesh('NEUTRAL', true, null);
-          const angle = (i / CONFIG.CITIZEN_COUNT) * Math.PI * 2;
-          const rad = 8.5 + (i % 3) * 4.2;
-          mesh.position.set(Math.cos(angle) * rad, 0, Math.sin(angle) * rad);
-          scene.add(mesh);
-          citizens.push({
-            mesh,
-            team: 'NEUTRAL',
-            loyalty: 0,
-            moveAngle: Math.random() * Math.PI * 2,
-            changeTimer: 1 + Math.random() * 3
+      // ===== HANG =====
+      let audioCtx = null;
+      function tone(type, f0, f1, dur, gain) {
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          const t = audioCtx.currentTime, o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          o.type = type;
+          o.frequency.setValueAtTime(f0, t);
+          if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+          g.gain.setValueAtTime(gain, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+          o.connect(g); g.connect(audioCtx.destination);
+          o.start(t); o.stop(t + dur);
+        } catch (e) {}
+      }
+      const SND = {
+        move: () => tone('triangle', 300, 200, 0.12, 0.12),
+        capture: () => tone('square', 220, 90, 0.2, 0.12),
+        check: () => tone('sawtooth', 440, 660, 0.3, 0.12),
+        shoot: () => tone('sawtooth', 520, 110, 0.12, 0.1),
+        hit: () => tone('sine', 880, 880, 0.06, 0.1),
+        hurt: () => tone('square', 160, 70, 0.15, 0.12),
+        tick: () => tone('sine', 660, 660, 0.1, 0.1),
+        win: () => { tone('triangle', 440, 880, 0.4, 0.14); },
+        lose: () => { tone('triangle', 330, 110, 0.5, 0.14); }
+      };
+
+      // ===== TWEENEK =====
+      const tweens = [];
+      function addTween(dur, update, done) { tweens.push({ t: 0, dur, update, done }); }
+      function updateTweens(dt) {
+        for (let i = tweens.length - 1; i >= 0; i--) {
+          const tw = tweens[i];
+          tw.t += dt;
+          const u = Math.min(1, tw.t / tw.dur);
+          tw.update(u * u * (3 - 2 * u));
+          if (u >= 1) { tweens.splice(i, 1); if (tw.done) tw.done(); }
+        }
+      }
+      function fadeOutMesh(mesh) {
+        addTween(0.5, u => { mesh.scale.setScalar(Math.max(0.001, 1 - u)); mesh.position.y = BOARD_TOP - u * 0.6; }, () => scene.remove(mesh));
+      }
+
+      // ===== SAKK HUD / KIEMELÉSEK =====
+      function setBanner(t, s, color) {
+        ui('banner').classList.toggle('hidden', !t);
+        ui('banner-t').textContent = t || '';
+        ui('banner-t').style.color = color || '#fff';
+        ui('banner-s').textContent = s || '';
+      }
+
+      function refreshHighlights() {
+        for (let sq = 0; sq < 64; sq++) { tileMats[sq].emissive.setHex(0x000000); markerDot[sq].visible = false; markerRing[sq].visible = false; }
+        selRing.visible = false;
+        if (!game.state) return;
+        if (game.lastMove) {
+          tileMats[game.lastMove.from].emissive.setHex(0x4a3a00);
+          tileMats[game.lastMove.to].emissive.setHex(0x4a3a00);
+        }
+        const s = game.state;
+        if (inCheck(s, s.turn)) tileMats[findKing(s.b, s.turn)].emissive.setHex(0x8a1c1c);
+        if (game.selected >= 0) {
+          const p = sqPos(game.selected);
+          selRing.position.set(p.x, BOARD_TOP + 0.06, p.z);
+          selRing.visible = true;
+          game.moves.forEach(m => {
+            if (m.duel) { markerRing[m.to].visible = true; if (!m.cap) { markerDot[m.to].material.color.setHex(0xef4444); markerDot[m.to].visible = true; } }
+            else { markerDot[m.to].material.color.setHex(0x4ade80); markerDot[m.to].visible = true; }
           });
         }
       }
 
-      // --- COLLISION HELPER ---
-      function resolveObstacles(pos) {
-        const limit = CONFIG.ARENA_HALF - 0.8;
-        pos.x = Math.max(-limit, Math.min(limit, pos.x));
-        pos.z = Math.max(-limit, Math.min(limit, pos.z));
-        for (let i = 0; i < obstacles.length; i++) {
-          const o = obstacles[i];
-          const dx = pos.x - o.x;
-          const dz = pos.z - o.z;
-          if (Math.abs(dx) < o.rx && Math.abs(dz) < o.rz) {
-            const penX = o.rx - Math.abs(dx);
-            const penZ = o.rz - Math.abs(dz);
-            if (penX < penZ) {
-              pos.x += dx >= 0 ? penX : -penX;
-            } else {
-              pos.z += dz >= 0 ? penZ : -penZ;
+      function renderCaptured() {
+        const me = game.playerSide, op = 1 - me;
+        const fmt = side => game.captured[side].slice().sort((a, b) => b - a).map(t => GLYPH[side][t]).join(' ');
+        ui('cap-left-glyphs').textContent = fmt(me);
+        ui('cap-left-glyphs').style.color = TEAMS[me].css;
+        ui('cap-right-glyphs').textContent = fmt(op);
+        ui('cap-right-glyphs').style.color = TEAMS[op].css;
+      }
+
+      function updateStatus(msg) {
+        const s = game.state;
+        if (game.phase === 'OVER') return;
+        const mine = s.turn === game.playerSide;
+        ui('turn-label').textContent = `${TEAMS[s.turn].name} tábor lép ${mine ? '(te)' : '(bot)'}`;
+        ui('turn-label').style.color = TEAMS[s.turn].css;
+        const chk = inCheck(s, s.turn);
+        ui('status-msg').textContent = msg || (chk ? 'SAKK!' : (mine ? 'Válassz egy bábut!' : 'A bot gondolkodik…'));
+      }
+
+      // ===== LÉPÉSEK, PÁRBAJ INDÍTÁSA =====
+      function duelMove(s, m) {
+        if (m.cap) return true;
+        const ns = makeMove(s, m);
+        return isAttacked(ns.b, findKing(ns.b, 1 - s.turn), s.turn);
+      }
+
+      function clearSelection() { game.selected = -1; game.moves = []; refreshHighlights(); }
+
+      function onSquareClick(sq) {
+        if (game.phase !== 'IDLE') return;
+        const s = game.state;
+        if (game.selected >= 0) {
+          const mv = game.moves.find(m => m.to === sq);
+          if (mv) { clearSelection(); playMove(mv); return; }
+        }
+        const p = s.b[sq];
+        if (p && (p >> 3) === game.playerSide && s.turn === game.playerSide) {
+          game.selected = sq;
+          game.moves = legalMoves(s).filter(m => m.from === sq);
+          game.moves.forEach(m => { m.duel = duelMove(s, m); });
+          refreshHighlights();
+        } else clearSelection();
+      }
+
+      function playMove(m) {
+        game.phase = 'RESOLVE';
+        const s = game.state, mover = s.turn;
+        const ns = makeMove(s, m);
+        const kSq = findKing(ns.b, 1 - mover);
+        const checkers = [];
+        isAttacked(ns.b, kSq, mover, checkers);
+        if (!m.cap && !checkers.length) { doMove(m, ns); return; }
+        let info;
+        if (m.cap) {
+          info = { kind: 'capture', mover, atkCode: s.b[m.from], defCode: m.cap };
+        } else {
+          const ck = checkers.indexOf(m.to) >= 0 ? m.to : checkers[0];
+          info = { kind: 'check', mover, atkCode: ns.b[ck], defCode: K | ((1 - mover) << 3) };
+        }
+        info.onEnd = attackerWon => resolveDuel(m, ns, info, attackerWon);
+        startDuel(info);
+      }
+
+      function resolveDuel(m, ns, info, attackerWon) {
+        const s = game.state, mover = s.turn;
+        if (attackerWon) {
+          doMove(m, ns, info.kind === 'check' ? 'Sakk! A támadó megnyerte a párbajt.' : 'Az ütés sikerült!');
+          return;
+        }
+        const atkType = s.b[m.from] & 7;
+        if (info.kind === 'capture' && atkType !== K) {
+          const b = Int8Array.from(s.b);
+          b[m.from] = 0;
+          let castle = s.castle & ~(ROOK_RIGHTS[m.from] || 0);
+          game.state = { b, turn: 1 - mover, castle, ep: -1, half: s.half + 1 };
+          game.captured[mover].push(atkType);
+          if (meshAt[m.from]) { fadeOutMesh(meshAt[m.from]); meshAt[m.from] = null; }
+          game.lastMove = null;
+          renderCaptured();
+          afterPly('A védő győzött: a támadó bábu kiesett!');
+        } else {
+          game.state = { b: s.b, turn: 1 - mover, castle: s.castle, ep: -1, half: s.half + 1 };
+          game.lastMove = null;
+          afterPly('A védő győzött: a lépés visszavonva.');
+        }
+      }
+
+      function doMove(m, ns, msg) {
+        const s = game.state, mover = s.turn;
+        const mesh = meshAt[m.from];
+        const from = sqPos(m.from), to = sqPos(m.to);
+        let capMesh = null;
+        if (m.cap) {
+          const capSq = m.ep ? m.to + (mover === 0 ? -8 : 8) : m.to;
+          capMesh = meshAt[capSq];
+          meshAt[capSq] = null;
+          game.captured[1 - mover].push(m.cap & 7);
+          SND.capture();
+        } else SND.move();
+        meshAt[m.from] = null;
+        meshAt[m.to] = mesh;
+        mesh.userData.sq = m.to;
+        const hop = (mesh.userData.type === 2) ? 2.2 : 0;
+        addTween(0.55, u => {
+          mesh.position.set(from.x + (to.x - from.x) * u, BOARD_TOP + Math.sin(u * Math.PI) * hop, from.z + (to.z - from.z) * u);
+        }, () => {
+          if (capMesh) fadeOutMesh(capMesh);
+          if (m.promo) { removePieceMesh(m.to); }
+          game.state = ns;
+          syncPieces(ns);
+          renderCaptured();
+          afterPly(msg);
+        });
+        if (m.castle) {
+          const rf = m.castle === 1 ? m.to + 1 : m.to - 2, rt = m.castle === 1 ? m.to - 1 : m.to + 1;
+          const rm = meshAt[rf];
+          if (rm) {
+            meshAt[rf] = null; meshAt[rt] = rm; rm.userData.sq = rt;
+            const a = sqPos(rf), b = sqPos(rt);
+            addTween(0.55, u => rm.position.set(a.x + (b.x - a.x) * u, BOARD_TOP, a.z + (b.z - a.z) * u));
+          }
+        }
+        game.lastMove = m;
+        game.phase = 'ANIM';
+      }
+
+      function afterPly(msg) {
+        const s = game.state;
+        syncPieces(s);
+        refreshHighlights();
+        renderCaptured();
+        const moves = legalMoves(s);
+        const chk = inCheck(s, s.turn);
+        if (!moves.length) {
+          if (chk) endGame(`SAKK-MATT!`, `${TEAMS[1 - s.turn].name} tábor nyert.`, 1 - s.turn);
+          else endGame('PATT', 'Döntetlen: a soron lévő félnek nincs szabályos lépése.', -1);
+          return;
+        }
+        if (s.half >= 100 || insufficientMaterial(s.b)) { endGame('DÖNTETLEN', 'Nincs elég anyag a mattoláshoz, vagy lejárt az 50 lépéses szabály.', -1); return; }
+        if (chk) SND.check();
+        if (s.turn === game.playerSide) { game.phase = 'IDLE'; updateStatus(msg); }
+        else { game.phase = 'BOT'; updateStatus(msg || 'A bot gondolkodik…'); setTimeout(botTurn, 700); }
+      }
+
+      function botTurn() {
+        if (game.phase !== 'BOT' || mode !== 'CHESS') return;
+        const m = chooseBotMove(game.state, game.diff);
+        if (!m) return;
+        playMove(m);
+      }
+
+      function endGame(title, desc, winner) {
+        game.phase = 'OVER';
+        ui('turn-label').textContent = title;
+        ui('status-msg').textContent = desc;
+        ui('end-title').textContent = title;
+        ui('end-desc').textContent = desc;
+        ui('end-title').style.color = winner < 0 ? '#FACC15' : TEAMS[winner].css;
+        ui('end-screen').classList.remove('hidden');
+        if (winner === game.playerSide) SND.win(); else if (winner >= 0) SND.lose();
+      }
+
+      // ===== PÁRBAJ =====
+      const duel = {
+        phase: '', t: 0, timeLeft: 0, info: null, player: null, bot: null, projectiles: [],
+        yaw: 0, pitch: 0, velY: 0, vel: new THREE.Vector3(), prev: new THREE.Vector3(), fire: false, lastCount: 0
+      };
+      const keys = {};
+      const touchMove = { x: 0, z: 0 };
+      let locked = false;
+
+      const weaponGroup = new THREE.Group();
+      const gunBody = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.58), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.3 }));
+      const gunAccent = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.05, 0.42), new THREE.MeshStandardMaterial({ color: 0xf28c28, emissive: 0xf28c28, emissiveIntensity: 0.45 }));
+      gunAccent.position.y = 0.06;
+      weaponGroup.add(gunBody, gunAccent);
+      weaponGroup.position.set(0.32, -0.28, -0.52);
+      weaponGroup.visible = false;
+      camera.add(weaponGroup);
+
+      const projGeo = new THREE.SphereGeometry(0.14, 8, 8);
+      const projMats = [new THREE.MeshBasicMaterial({ color: 0xf28c28 }), new THREE.MeshBasicMaterial({ color: 0x22c55e })];
+
+      function setHpBar(mesh, ratio) {
+        const fill = mesh.userData.hpFill;
+        if (!fill) return;
+        const r = clamp(ratio, 0.01, 1);
+        fill.scale.x = r;
+        fill.position.x = -0.47 * (1 - r);
+      }
+
+      function buildFighterMesh(side, type) {
+        const g = new THREE.Group();
+        const body = new THREE.MeshStandardMaterial({ color: TEAMS[side].hex, roughness: 0.5 });
+        const skin = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.6 });
+        const dark = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.4 });
+        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.3, 1.0, 12), body);
+        torso.position.y = 1.15; torso.castShadow = true;
+        const legL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.65, 0.24), dark); legL.position.set(-0.14, 0.33, 0);
+        const legR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.65, 0.24), dark); legR.position.set(0.14, 0.33, 0);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12), skin);
+        head.position.y = 1.85; head.castShadow = true;
+        const visor = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.1, 0.2), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        visor.position.set(0, 1.88, 0.15);
+        const gun = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 0.6), dark);
+        gun.position.set(0.36, 1.3, 0.35);
+        g.add(torso, legL, legR, head, visor, gun);
+        const emblem = buildPieceMesh(type, side);
+        emblem.scale.setScalar(0.26);
+        emblem.position.y = 2.35;
+        emblem.rotation.y = 0;
+        g.add(emblem);
+        const hpBg = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.14), new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide }));
+        hpBg.position.y = 3.45;
+        const hpFill = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 0.09), new THREE.MeshBasicMaterial({ color: side === 0 ? 0xf28c28 : 0x22c55e, side: THREE.DoubleSide }));
+        hpFill.position.z = 0.01;
+        hpBg.add(hpFill);
+        g.add(hpBg);
+        g.userData.hpBar = hpBg; g.userData.hpFill = hpFill; g.userData.emblem = emblem;
+        return g;
+      }
+
+      function resolveCircle(pos, r, feetY) {
+        const { x: ax, z: az, half } = ARENA;
+        pos.x = clamp(pos.x, ax - half + r, ax + half - r);
+        pos.z = clamp(pos.z, az - half + r, az + half - r);
+        for (let i = 0; i < arenaObstacles.length; i++) {
+          const o = arenaObstacles[i];
+          if (feetY >= o.top) continue;
+          const cx = clamp(pos.x, o.x - o.hx, o.x + o.hx), cz = clamp(pos.z, o.z - o.hz, o.z + o.hz);
+          const dx = pos.x - cx, dz = pos.z - cz, d2 = dx * dx + dz * dz;
+          if (d2 < r * r) {
+            if (d2 > 1e-8) { const d = Math.sqrt(d2); pos.x = cx + dx / d * r; pos.z = cz + dz / d * r; }
+            else {
+              const px = o.hx - Math.abs(pos.x - o.x), pz = o.hz - Math.abs(pos.z - o.z);
+              if (px < pz) pos.x += (pos.x >= o.x ? 1 : -1) * (px + r); else pos.z += (pos.z >= o.z ? 1 : -1) * (pz + r);
             }
           }
         }
       }
 
-      // --- UI & FEED HELPERS ---
-      const eventFeed = document.getElementById('event-feed');
-      function pushEvent(text, color) {
-        const div = document.createElement('div');
-        div.className = 'feed-item';
-        div.style.borderRightColor = color || '#FACC15';
-        div.textContent = text;
-        eventFeed.prepend(div);
-        while (eventFeed.children.length > 5) {
-          eventFeed.removeChild(eventFeed.lastChild);
+      function hasLOS(a, b) {
+        const dx = b.x - a.x, dz = b.z - a.z, n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.6));
+        for (let i = 1; i < n; i++) {
+          const x = a.x + dx * i / n, z = a.z + dz * i / n;
+          for (let k = 0; k < arenaObstacles.length; k++) {
+            const o = arenaObstacles[k];
+            if (o.top > 1.5 && Math.abs(x - o.x) < o.hx && Math.abs(z - o.z) < o.hz) return false;
+          }
         }
-        setTimeout(() => { if (div.parentNode) div.remove(); }, 4200);
+        return true;
       }
 
-      function showHitmarker() {
-        const hm = document.getElementById('hitmarker');
-        hm.style.opacity = '1';
-        setTimeout(() => { hm.style.opacity = '0'; }, 110);
+      function fighterNames(info) {
+        const t = c => `${PIECE_NAMES[c & 7]} (${TEAMS[c >> 3].name})`;
+        return info.kind === 'capture'
+          ? `${t(info.atkCode)} ütésre készül: ${t(info.defCode)}`
+          : `${t(info.atkCode)} sakkot ad: ${t(info.defCode)}`;
       }
 
-      function updateWeaponVisuals() {
-        const col = state.playerTeam === 'FIDESZ' ? 0xf36f21 : 0x22c55e;
-        gunAccent.material.color.setHex(state.activeWeapon === 'BLASTER' ? col : 0xfacc15);
-        gunAccent.material.emissive.setHex(state.activeWeapon === 'BLASTER' ? col : 0xfacc15);
-
-        document.getElementById('card-blaster').classList.toggle('active', state.activeWeapon === 'BLASTER');
-        document.getElementById('card-megaphone').classList.toggle('active', state.activeWeapon === 'MEGAPHONE');
-        document.getElementById('crosshair').classList.toggle('megaphone-mode', state.activeWeapon === 'MEGAPHONE');
+      function startDuel(info) {
+        mode = 'DUEL';
+        ui('chess-hud').classList.add('hidden');
+        ui('duel-hud').classList.remove('hidden');
+        ui('lock-hint').classList.toggle('hidden', locked);
+        const humanAtk = info.mover === game.playerSide;
+        const mk = (code, isAtk, human) => {
+          const type = code & 7, st = FIGHT_STATS[type], hp = Math.round(st.hp * HP_MULT);
+          return { code, type, side: code >> 3, st, hp, maxHp: hp, fireCd: 0, isAtk, human };
+        };
+        duel.player = mk(humanAtk ? info.atkCode : info.defCode, humanAtk, true);
+        duel.bot = mk(humanAtk ? info.defCode : info.atkCode, !humanAtk, false);
+        const bot = duel.bot;
+        bot.mesh = buildFighterMesh(bot.side, bot.type);
+        bot.mesh.position.set(ARENA.x, 0, ARENA.z - 12);
+        scene.add(bot.mesh);
+        bot.pos = bot.mesh.position;
+        bot.strafeDir = 1; bot.strafeT = 1; bot.reactT = 0.6;
+        const d = { EASY: [0.09, 0.7, 0.7, 0.1, 0.75], NORMAL: [0.05, 0.4, 0.9, 0.35, 0.9], HARD: [0.025, 0.2, 1.05, 0.6, 1.0] }[game.diff];
+        bot.err = d[0]; bot.react = d[1]; bot.dmgMul = d[2]; bot.lead = d[3]; bot.rate = d[4];
+        camera.position.set(ARENA.x, EYE_HEIGHT, ARENA.z + 12);
+        duel.yaw = 0; duel.pitch = 0; duel.velY = 0; duel.vel.set(0, 0, 0); duel.prev.copy(camera.position);
+        duel.projectiles.forEach(p => scene.remove(p.mesh));
+        duel.projectiles.length = 0;
+        duel.info = info; duel.phase = 'INTRO'; duel.t = 0; duel.timeLeft = DUEL_TIME; duel.fire = false;
+        gunAccent.material.color.setHex(TEAMS[duel.player.side].hex);
+        gunAccent.material.emissive.setHex(TEAMS[duel.player.side].hex);
+        weaponGroup.visible = true;
+        const lbl = (f, who) => {
+          ui(f + '-name').textContent = `${PIECE_NAMES[who.type]} – ${who.human ? 'TE' : 'BOT'}`;
+          ui(f + '-name').style.color = TEAMS[who.side].css;
+          ui(f + '-sub').textContent = `${TEAMS[who.side].name} tábor • ${who.isAtk ? 'támadó' : 'védő'}`;
+        };
+        lbl('fl', duel.player); lbl('fr', bot);
+        ui('fl-hp').style.background = duel.player.side === 0 ? 'linear-gradient(90deg,#EA580C,#F28C28)' : 'linear-gradient(90deg,#16A34A,#4ADE80)';
+        ui('fr-hp').style.background = bot.side === 0 ? 'linear-gradient(90deg,#EA580C,#F28C28)' : 'linear-gradient(90deg,#16A34A,#4ADE80)';
+        ui('fl-hp').style.width = '100%'; ui('fr-hp').style.width = '100%';
+        ui('duel-timer').textContent = DUEL_TIME;
+        if (touchDevice) ui('touch-controls').classList.remove('hidden');
+        setBanner('⚔ HARC!', fighterNames(info), '#FACC15');
+        lockPointer();
       }
 
-      // --- ACTIONS: SHOOT, MEGAPHONE, RELOAD, TRAIN SWITCH ---
-      function spawnProjectile(origin, dir, team, fromPlayer, shooterName) {
-        const col = team === 'FIDESZ' ? 0xf36f21 : 0x22c55e;
-        const mesh = new THREE.Mesh(
-          new THREE.SphereGeometry(0.14, 8, 8),
-          new THREE.MeshBasicMaterial({ color: col })
-        );
+      function endDuel(attackerWon) {
+        if (duel.bot && duel.bot.mesh) { scene.remove(duel.bot.mesh); duel.bot.mesh = null; }
+        duel.projectiles.forEach(p => scene.remove(p.mesh));
+        duel.projectiles.length = 0;
+        weaponGroup.visible = false;
+        ui('duel-hud').classList.add('hidden');
+        ui('touch-controls').classList.add('hidden');
+        setBanner('');
+        try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {}
+        mode = 'CHESS';
+        ui('chess-hud').classList.remove('hidden');
+        const cb = duel.info.onEnd;
+        duel.phase = '';
+        updateChessCamera();
+        cb(attackerWon);
+      }
+
+      function spawnProjectile(origin, dir, side, owner, dmg) {
+        const mesh = new THREE.Mesh(projGeo, projMats[side]);
         mesh.position.copy(origin);
         scene.add(mesh);
-        projectiles.push({
-          mesh,
-          vel: dir.clone().multiplyScalar(58),
-          team,
-          fromPlayer,
-          shooterName: shooterName || team,
-          life: 1.4
-        });
+        duel.projectiles.push({ mesh, vel: dir.clone().multiplyScalar(62), owner, dmg, life: 1.6 });
       }
 
-      function triggerShockwave(origin, team) {
-        const col = team === 'FIDESZ' ? 0xf36f21 : 0x22c55e;
-        const mesh = new THREE.Mesh(
-          new THREE.RingGeometry(0.4, 0.9, 32),
-          new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
-        );
-        mesh.rotation.x = -Math.PI / 2;
-        mesh.position.set(origin.x, 0.25, origin.z);
-        scene.add(mesh);
-        shockwaves.push({ mesh, age: 0, maxAge: 0.55 });
-      }
-
-      function isPlayerNearStation() {
-        for (let i = 0; i < stations.length; i++) {
-          const dx = camera.position.x - stations[i].x;
-          const dz = camera.position.z - stations[i].z;
-          if (Math.hypot(dx, dz) < 5.5) return true;
-        }
-        return false;
-      }
-
-      function captureTrainForTeam(team, capturerName) {
-        if (state.trainTeam === team) return;
-        applyTrainTeamVisuals(team);
-        playSound('horn');
-        triggerShockwave(trainGroup.position, team);
-        if (team === 'FIDESZ') {
-          pushEvent(`🚂 ${capturerName}: A Mozgó Bástyát Lázár „MÁV-os” János vette át!`, '#F36F21');
+      function hitFighter(f, dmg, head) {
+        f.hp = Math.max(0, f.hp - dmg * (head ? 1.6 : 1));
+        if (f.human) {
+          SND.hurt();
+          ui('hurt-flash').style.opacity = '1';
+          setTimeout(() => { ui('hurt-flash').style.opacity = '0'; }, 160);
+          ui('fl-hp').style.width = (f.hp / f.maxHp * 100) + '%';
         } else {
-          pushEvent(`🚂 ${capturerName}: A Mozgó Bástyát Vitézy Dávid vette át!`, '#22C55E');
+          SND.hit();
+          ui('hitmarker').style.opacity = '1';
+          setTimeout(() => { ui('hitmarker').style.opacity = '0'; }, 110);
+          ui('fr-hp').style.width = (f.hp / f.maxHp * 100) + '%';
+          setHpBar(f.mesh, f.hp / f.maxHp);
         }
       }
 
-      function trySwitchTrainByPlayer() {
-        if (state.mode !== 'PLAYING' || state.trainSwitchCooldown > 0) return;
-        if (!isPlayerNearStation()) {
-          pushEvent('Menj a sárga Váltóállomás gyűrűhöz (Észak/Dél) a vonat átvételéhez!', '#FACC15');
-          return;
-        }
-        if (state.trainTeam === state.playerTeam) {
-          pushEvent('A Mozgó Bástya már a te táborod irányítása alatt áll!', '#FACC15');
-          return;
-        }
-        state.trainSwitchCooldown = 4.0;
-        captureTrainForTeam(state.playerTeam, 'Játékos');
-      }
-
-      function fireBlaster() {
-        if (state.mode !== 'PLAYING' || state.reloading || state.fireTimer > 0) return;
-        if (state.ammo <= 0) {
-          startReload();
-          return;
-        }
-        state.ammo--;
-        state.fireTimer = CONFIG.FIRE_COOLDOWN;
+      function playerFire() {
+        const p = duel.player;
+        if (p.fireCd > 0) return;
+        p.fireCd = p.st.cd;
+        SND.shoot();
         weaponGroup.position.z = -0.38;
-        playSound('shoot');
-
         const dir = new THREE.Vector3();
         camera.getWorldDirection(dir);
-        const origin = camera.position.clone().addScaledVector(dir, 0.7);
-        origin.y -= 0.12;
-        spawnProjectile(origin, dir, state.playerTeam, true, 'Te');
-
-        if (state.ammo === 0) startReload();
+        const o = camera.position.clone().addScaledVector(dir, 0.7);
+        o.y -= 0.12;
+        spawnProjectile(o, dir, p.side, 'player', p.st.dmg);
       }
 
-      function fireMegaphone() {
-        if (state.mode !== 'PLAYING' || state.megaTimer > 0) return;
-        state.megaTimer = CONFIG.MEGA_COOLDOWN;
-        playSound('megaphone');
-        triggerShockwave(camera.position, state.playerTeam);
-
-        const forward = new THREE.Vector3();
-        camera.getWorldDirection(forward);
-        forward.y = 0;
-        forward.normalize();
-
-        let convertedCount = 0;
-        const delta = state.playerTeam === 'FIDESZ' ? -65 : 65;
-
-        citizens.forEach(c => {
-          const toCit = new THREE.Vector3().subVectors(c.mesh.position, camera.position);
-          toCit.y = 0;
-          const dist = toCit.length();
-          if (dist <= CONFIG.MEGA_RANGE) {
-            toCit.normalize();
-            if (forward.dot(toCit) > 0.35 || dist < 5.5) {
-              const prevTeam = c.team;
-              c.loyalty = Math.max(-100, Math.min(100, c.loyalty + delta));
-              updateCitizenAllegiance(c);
-              if (c.team === state.playerTeam && prevTeam !== state.playerTeam) {
-                convertedCount++;
-              }
-            }
-          }
-        });
-
-        if (convertedCount > 0) {
-          playSound('convert');
-          showHitmarker();
-          const col = state.playerTeam === 'FIDESZ' ? '#F36F21' : '#22C55E';
-          pushEvent(`+${convertedCount} polgár csatlakozott (${state.playerTeam})!`, col);
-        } else {
-          pushEvent('Szónoki hullám kisugározva!', '#FACC15');
+      function updateBot(dt) {
+        const b = duel.bot, pl = camera.position;
+        const dx = pl.x - b.pos.x, dz = pl.z - b.pos.z, dist = Math.max(0.01, Math.hypot(dx, dz));
+        b.mesh.rotation.y = Math.atan2(dx, dz);
+        b.strafeT -= dt;
+        if (b.strafeT <= 0) { b.strafeDir = Math.random() < 0.5 ? -1 : 1; b.strafeT = 0.7 + Math.random() * 1.3; }
+        const nx = dx / dist, nz = dz / dist;
+        const fwd = dist > 15 ? 1 : (dist < 8 ? -1 : 0);
+        let mx = nx * fwd + (-nz) * b.strafeDir * 0.85, mz = nz * fwd + nx * b.strafeDir * 0.85;
+        const ml = Math.hypot(mx, mz) || 1;
+        b.pos.x += mx / ml * b.st.speed * 0.9 * dt;
+        b.pos.z += mz / ml * b.st.speed * 0.9 * dt;
+        resolveCircle(b.pos, 0.5, 0);
+        b.fireCd -= dt; b.reactT -= dt;
+        if (b.reactT <= 0 && b.fireCd <= 0 && dist < 40 && hasLOS(b.pos, pl)) {
+          const origin = new THREE.Vector3(b.pos.x, 1.45, b.pos.z);
+          const ft = dist / 62;
+          const target = new THREE.Vector3(pl.x + duel.vel.x * ft * b.lead, pl.y - 0.35, pl.z + duel.vel.z * ft * b.lead);
+          const dir = target.sub(origin).normalize();
+          dir.x += (Math.random() - 0.5) * 2 * b.err;
+          dir.y += (Math.random() - 0.5) * 2 * b.err;
+          dir.z += (Math.random() - 0.5) * 2 * b.err;
+          dir.normalize();
+          origin.addScaledVector(dir, 0.6);
+          spawnProjectile(origin, dir, b.side, 'bot', b.st.dmg * b.dmgMul);
+          SND.shoot();
+          b.fireCd = b.st.cd / b.rate * (0.9 + Math.random() * 0.4);
         }
       }
 
-      function startReload() {
-        if (state.reloading || state.ammo === CONFIG.MAG_SIZE) return;
-        state.reloading = true;
-        state.reloadTimer = CONFIG.RELOAD_TIME;
-        playSound('reload');
-      }
-
-      function updateCitizenAllegiance(c) {
-        if (c.loyalty <= -45) {
-          c.team = 'FIDESZ';
-          c.mesh.userData.bodyMat.color.setHex(0xf36f21);
-        } else if (c.loyalty >= 45) {
-          c.team = 'TISZA';
-          c.mesh.userData.bodyMat.color.setHex(0x16a34a);
-        } else {
-          c.team = 'NEUTRAL';
-          c.mesh.userData.bodyMat.color.setHex(0x94a3b8);
-        }
-      }
-
-      // --- INPUT HANDLING (PC, TV REMOTE, GAMEPAD, TOUCH) ---
-      const keys = {};
-      let isDraggingMouse = false;
-      let lastMouseX = 0;
-      let lastMouseY = 0;
-
-      const tvNavButtons = Array.from(document.querySelectorAll('#menu-screen .tv-nav'));
-      let tvMenuIndex = tvNavButtons.findIndex(b => b.id === 'btn-start');
-
-      function updateTvMenuFocus() {
-        tvNavButtons.forEach((btn, idx) => {
-          btn.classList.toggle('tv-focus', idx === tvMenuIndex);
-        });
-      }
-
-      function selectTeam(team) {
-        state.playerTeam = team;
-        document.getElementById('btn-team-fidesz').classList.toggle('active-fidesz', team === 'FIDESZ');
-        document.getElementById('btn-team-tisza').classList.toggle('active-tisza', team === 'TISZA');
-        document.getElementById('player-team-label').textContent = `TE: ${team}`;
-        updateWeaponVisuals();
-      }
-
-      function selectDifficulty(diff) {
-        state.difficulty = diff;
-        document.getElementById('btn-diff-easy').classList.toggle('active-diff', diff === 'EASY');
-        document.getElementById('btn-diff-normal').classList.toggle('active-diff', diff === 'NORMAL');
-        document.getElementById('btn-diff-hard').classList.toggle('active-diff', diff === 'HARD');
-      }
-
-      function startMatch() {
-        state.scoreFidesz = 0;
-        state.scoreTisza = 0;
-        state.hp = 100;
-        state.ammo = CONFIG.MAG_SIZE;
-        state.reloading = false;
-        state.fireTimer = 0;
-        state.megaTimer = 0;
-        state.matchEnded = false;
-        state.activeWeapon = 'BLASTER';
-        state.trainAngle = 0;
-        state.trainSwitchCooldown = 0;
-        updateWeaponVisuals();
-
-        // Single Train Bastion starts with player's chosen team (Lázár "MÁV-os" János or Vitézy Dávid)
-        applyTrainTeamVisuals(state.playerTeam);
-
-        if (state.playerTeam === 'FIDESZ') {
-          camera.position.set(-41, CONFIG.PLAYER_HEIGHT, 0);
-          state.yaw = -Math.PI / 2;
-        } else {
-          camera.position.set(41, CONFIG.PLAYER_HEIGHT, 0);
-          state.yaw = Math.PI / 2;
-        }
-        state.pitch = 0;
-
-        spawnEntities();
-        state.mode = 'PLAYING';
-        document.getElementById('menu-screen').classList.add('hidden');
-        document.getElementById('pause-screen').classList.add('hidden');
-        document.getElementById('hud').classList.remove('hidden');
-
-        if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
-          document.getElementById('touch-controls').classList.remove('hidden');
-        }
-
-        try { canvas.requestPointerLock(); } catch (e) {}
-        const driver = state.playerTeam === 'FIDESZ' ? 'Lázár „MÁV-os” János' : 'Vitézy Dávid';
-        pushEvent(`🚂 Mozgó Bástya elindult (${driver})!`, '#FACC15');
-      }
-
-      function openPause(title, desc) {
-        if (state.mode !== 'PLAYING' && state.mode !== 'GAMEOVER') return;
-        if (state.mode === 'PLAYING') state.mode = 'PAUSED';
-        try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {}
-        const rBtn = document.getElementById('btn-resume');
-        const mBtn = document.getElementById('btn-restart');
-        document.getElementById('pause-title').textContent = title || 'Játék Szüneteltetve';
-        document.getElementById('pause-desc').textContent = desc || 'Válassz a folytatás vagy az újrakezdés közül.';
-        if (state.mode === 'GAMEOVER') {
-          rBtn.style.display = 'none';
-          rBtn.classList.remove('tv-focus');
-          mBtn.classList.add('tv-focus');
-        } else {
-          rBtn.style.display = 'block';
-          mBtn.classList.remove('tv-focus');
-          rBtn.classList.add('tv-focus');
-        }
-        document.getElementById('pause-screen').classList.remove('hidden');
-      }
-
-      function resumeMatch() {
-        if (state.mode !== 'PAUSED') return;
-        state.mode = 'PLAYING';
-        document.getElementById('pause-screen').classList.add('hidden');
-        try { canvas.requestPointerLock(); } catch (e) {}
-      }
-
-      function returnToMenu() {
-        state.mode = 'MENU';
-        try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {}
-        document.getElementById('hud').classList.add('hidden');
-        document.getElementById('touch-controls').classList.add('hidden');
-        document.getElementById('pause-screen').classList.add('hidden');
-        document.getElementById('menu-screen').classList.remove('hidden');
-        updateTvMenuFocus();
-      }
-
-      document.getElementById('btn-team-fidesz').addEventListener('click', () => selectTeam('FIDESZ'));
-      document.getElementById('btn-team-tisza').addEventListener('click', () => selectTeam('TISZA'));
-      document.getElementById('btn-diff-easy').addEventListener('click', () => selectDifficulty('EASY'));
-      document.getElementById('btn-diff-normal').addEventListener('click', () => selectDifficulty('NORMAL'));
-      document.getElementById('btn-diff-hard').addEventListener('click', () => selectDifficulty('HARD'));
-      document.getElementById('btn-start').addEventListener('click', startMatch);
-      document.getElementById('btn-resume').addEventListener('click', resumeMatch);
-      document.getElementById('btn-restart').addEventListener('click', returnToMenu);
-
-      window.addEventListener('blur', () => {
-        for (const k in keys) keys[k] = false;
-        isDraggingMouse = false;
-      });
-
-      window.addEventListener('keydown', (e) => {
-        const code = e.keyCode || e.which;
-        keys[e.code] = true;
-
-        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Backspace'].includes(e.key) ||
-            [403, 404, 405, 406, 427, 428, 461, 10009].includes(code)) {
-          e.preventDefault();
-        }
-
-        if (state.mode === 'MENU') {
-          if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-            tvMenuIndex = (tvMenuIndex + 1) % tvNavButtons.length;
-            updateTvMenuFocus();
-            tvNavButtons[tvMenuIndex].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-          } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-            tvMenuIndex = (tvMenuIndex - 1 + tvNavButtons.length) % tvNavButtons.length;
-            updateTvMenuFocus();
-            tvNavButtons[tvMenuIndex].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-          } else if (e.key === 'Enter' || e.key === ' ') {
-            tvNavButtons[tvMenuIndex].click();
-          }
-          return;
-        }
-
-        if (state.mode === 'PAUSED' || state.mode === 'GAMEOVER') {
-          if (e.key === 'Escape' || e.key === 'Backspace' || code === 461 || code === 10009 || e.key === 'p' || e.key === 'P') {
-            if (state.mode === 'PAUSED') resumeMatch();
-          } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-            const rBtn = document.getElementById('btn-resume');
-            const mBtn = document.getElementById('btn-restart');
-            if (state.mode === 'GAMEOVER') {
-              rBtn.classList.remove('tv-focus');
-              mBtn.classList.add('tv-focus');
-            } else if (rBtn.classList.contains('tv-focus')) {
-              rBtn.classList.remove('tv-focus');
-              mBtn.classList.add('tv-focus');
-            } else {
-              mBtn.classList.remove('tv-focus');
-              rBtn.classList.add('tv-focus');
-            }
-          } else if (e.key === 'Enter') {
-            const focused = document.querySelector('#pause-screen .tv-focus');
-            if (focused) focused.click();
-          }
-          return;
-        }
-
-        if (e.key === 'Escape' || e.key === 'Backspace' || e.key === 'p' || e.key === 'P' || code === 461 || code === 10009) {
-          openPause();
-          return;
-        }
-
-        if (e.key === 'r' || e.key === 'R' || code === 403) {
-          startReload();
-        }
-
-        if (e.key === 'f' || e.key === 'F' || code === 405) {
-          trySwitchTrainByPlayer();
-        }
-
-        if (e.key === 'e' || e.key === 'E' || e.key === '2' || code === 404 || code === 427 || e.key === 'PageUp') {
-          state.activeWeapon = 'MEGAPHONE';
-          updateWeaponVisuals();
-          fireMegaphone();
-        }
-
-        if (e.key === '1') {
-          state.activeWeapon = 'BLASTER';
-          updateWeaponVisuals();
-        } else if (e.key === 'q' || e.key === 'Q' || code === 406 || code === 428 || e.key === 'PageDown') {
-          state.activeWeapon = state.activeWeapon === 'BLASTER' ? 'MEGAPHONE' : 'BLASTER';
-          updateWeaponVisuals();
-        }
-
-        if (e.key === 'Enter' || e.key === 'MediaPlayPause' || code === 415) {
-          if (state.activeWeapon === 'BLASTER') fireBlaster();
-          else fireMegaphone();
-        }
-
-        if (e.code === 'Space' && state.onGround) {
-          state.velY = 7.2;
-          state.onGround = false;
-        }
-      });
-
-      window.addEventListener('keyup', (e) => {
-        keys[e.code] = false;
-      });
-
-      canvas.addEventListener('mousedown', (e) => {
-        if (state.mode !== 'PLAYING') return;
-        if (document.pointerLockElement !== canvas) {
-          try { canvas.requestPointerLock(); } catch (err) {}
-          isDraggingMouse = true;
-          lastMouseX = e.clientX;
-          lastMouseY = e.clientY;
-        }
-        if (e.button === 0) {
-          state.activeWeapon = 'BLASTER';
-          updateWeaponVisuals();
-          fireBlaster();
-        } else if (e.button === 2) {
-          state.activeWeapon = 'MEGAPHONE';
-          updateWeaponVisuals();
-          fireMegaphone();
-        }
-      });
-
-      window.addEventListener('mouseup', () => { isDraggingMouse = false; });
-      window.addEventListener('contextmenu', (e) => e.preventDefault());
-
-      window.addEventListener('mousemove', (e) => {
-        if (state.mode !== 'PLAYING') return;
-        const sens = 0.0024;
-        if (document.pointerLockElement === canvas) {
-          state.yaw -= e.movementX * sens;
-          state.pitch -= e.movementY * sens;
-        } else if (isDraggingMouse) {
-          const dx = e.clientX - lastMouseX;
-          const dy = e.clientY - lastMouseY;
-          lastMouseX = e.clientX;
-          lastMouseY = e.clientY;
-          state.yaw -= dx * sens * 1.4;
-          state.pitch -= dy * sens * 1.4;
-        }
-        state.pitch = Math.max(-1.25, Math.min(1.25, state.pitch));
-      });
-
-      document.addEventListener('pointerlockchange', () => {
-        const hint = document.getElementById('pointer-hint');
-        if (hint) hint.style.display = document.pointerLockElement === canvas ? 'none' : 'block';
-      });
-
-      window.addEventListener('wheel', () => {
-        if (state.mode !== 'PLAYING') return;
-        state.activeWeapon = state.activeWeapon === 'BLASTER' ? 'MEGAPHONE' : 'BLASTER';
-        updateWeaponVisuals();
-      });
-
-      // Multi-Touch Joystick & Look Controls
-      const touchMove = { x: 0, z: 0 };
-      let joyTouchId = null;
-      const joyZone = document.getElementById('joystick-zone');
-      const joyKnob = document.getElementById('joystick-knob');
-
-      function updateJoystickFromTouch(t) {
-        const rect = joyZone.getBoundingClientRect();
-        const cx = rect.left + rect.width / 2;
-        const cy = rect.top + rect.height / 2;
-        const maxR = rect.width / 2;
-        const dx = Math.max(-maxR, Math.min(maxR, t.clientX - cx));
-        const dy = Math.max(-maxR, Math.min(maxR, t.clientY - cy));
-        joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
-        touchMove.x = dx / maxR;
-        touchMove.z = dy / maxR;
-      }
-
-      joyZone.addEventListener('touchstart', (e) => {
-        e.preventDefault();
-        if (joyTouchId === null && e.changedTouches.length > 0) {
-          const t = e.changedTouches[0];
-          joyTouchId = t.identifier;
-          updateJoystickFromTouch(t);
-        }
-      }, { passive: false });
-
-      joyZone.addEventListener('touchmove', (e) => {
-        e.preventDefault();
-        for (let i = 0; i < e.changedTouches.length; i++) {
-          const t = e.changedTouches[i];
-          if (t.identifier === joyTouchId) {
-            updateJoystickFromTouch(t);
-            break;
-          }
-        }
-      }, { passive: false });
-
-      function endJoystickTouch(e) {
-        for (let i = 0; i < e.changedTouches.length; i++) {
-          if (e.changedTouches[i].identifier === joyTouchId) {
-            joyTouchId = null;
-            joyKnob.style.transform = 'translate(0px, 0px)';
-            touchMove.x = 0;
-            touchMove.z = 0;
-            break;
-          }
-        }
-      }
-      joyZone.addEventListener('touchend', endJoystickTouch);
-      joyZone.addEventListener('touchcancel', endJoystickTouch);
-
-      let lookTouchId = null;
-      let lookLastX = 0;
-      let lookLastY = 0;
-      canvas.addEventListener('touchstart', (e) => {
-        if (state.mode !== 'PLAYING') return;
-        for (let i = 0; i < e.changedTouches.length; i++) {
-          const t = e.changedTouches[i];
-          if (t.clientX > window.innerWidth * 0.35 && lookTouchId === null && t.identifier !== joyTouchId) {
-            lookTouchId = t.identifier;
-            lookLastX = t.clientX;
-            lookLastY = t.clientY;
-          }
-        }
-      });
-
-      canvas.addEventListener('touchmove', (e) => {
-        if (state.mode !== 'PLAYING') return;
-        for (let i = 0; i < e.changedTouches.length; i++) {
-          const t = e.changedTouches[i];
-          if (t.identifier === lookTouchId) {
-            state.yaw -= (t.clientX - lookLastX) * 0.005;
-            state.pitch = Math.max(-1.2, Math.min(1.2, state.pitch - (t.clientY - lookLastY) * 0.005));
-            lookLastX = t.clientX;
-            lookLastY = t.clientY;
-          }
-        }
-      });
-
-      function endLookTouch(e) {
-        for (let i = 0; i < e.changedTouches.length; i++) {
-          if (e.changedTouches[i].identifier === lookTouchId) lookTouchId = null;
-        }
-      }
-      canvas.addEventListener('touchend', endLookTouch);
-      canvas.addEventListener('touchcancel', endLookTouch);
-
-      document.getElementById('t-fire').addEventListener('touchstart', (e) => { e.preventDefault(); state.activeWeapon = 'BLASTER'; updateWeaponVisuals(); fireBlaster(); });
-      document.getElementById('t-mega').addEventListener('touchstart', (e) => { e.preventDefault(); state.activeWeapon = 'MEGAPHONE'; updateWeaponVisuals(); fireMegaphone(); });
-      document.getElementById('t-train').addEventListener('touchstart', (e) => { e.preventDefault(); trySwitchTrainByPlayer(); });
-      document.getElementById('t-reload').addEventListener('touchstart', (e) => { e.preventDefault(); startReload(); });
-      document.getElementById('t-pause').addEventListener('touchstart', (e) => { e.preventDefault(); openPause(); });
-
-      // Gamepad Polling
-      function pollGamepad(dt) {
-        const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-        const gp = pads[0];
-        if (!gp || state.mode !== 'PLAYING') return { moveX: 0, moveZ: 0 };
-
-        const dead = 0.18;
-        const lx = Math.abs(gp.axes[0]) > dead ? gp.axes[0] : 0;
-        const ly = Math.abs(gp.axes[1]) > dead ? gp.axes[1] : 0;
-        const rx = Math.abs(gp.axes[2]) > dead ? gp.axes[2] : 0;
-        const ry = Math.abs(gp.axes[3]) > dead ? gp.axes[3] : 0;
-
-        state.yaw -= rx * 2.4 * dt;
-        state.pitch = Math.max(-1.2, Math.min(1.2, state.pitch - ry * 1.8 * dt));
-
-        if (gp.buttons[7] && gp.buttons[7].pressed) {
-          state.activeWeapon = 'BLASTER';
-          updateWeaponVisuals();
-          fireBlaster();
-        }
-        if (gp.buttons[6] && gp.buttons[6].pressed) {
-          state.activeWeapon = 'MEGAPHONE';
-          updateWeaponVisuals();
-          fireMegaphone();
-        }
-        if (gp.buttons[3] && gp.buttons[3].pressed) trySwitchTrainByPlayer();
-        if (gp.buttons[2] && gp.buttons[2].pressed) startReload();
-        if (gp.buttons[0] && gp.buttons[0].pressed && state.onGround) {
-          state.velY = 7.2;
-          state.onGround = false;
-        }
-        return { moveX: lx, moveZ: ly };
-      }
-
-      // Smart TV Auto-Aim Assist
-      function applyTvAutoAim(dt) {
-        const forward = new THREE.Vector3(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
-        let bestDot = 0.88;
-        let targetYaw = null;
-
-        agents.forEach(a => {
-          if (!a.alive || !a.isEnemy) return;
-          const toTarget = new THREE.Vector3().subVectors(a.mesh.position, camera.position);
-          toTarget.y = 0;
-          if (toTarget.length() > 36) return;
-          toTarget.normalize();
-          const d = forward.dot(toTarget);
-          if (d > bestDot) {
-            bestDot = d;
-            targetYaw = Math.atan2(-toTarget.x, -toTarget.z);
-          }
-        });
-
-        if (targetYaw !== null) {
-          let diff = targetYaw - state.yaw;
-          while (diff > Math.PI) diff -= Math.PI * 2;
-          while (diff < -Math.PI) diff += Math.PI * 2;
-          state.yaw += diff * Math.min(1, dt * 6.5);
-        }
-      }
-
-      // --- MINIMAP RENDERER ---
-      const miniCanvas = document.getElementById('minimap');
-      const mCtx = miniCanvas.getContext('2d');
-
-      function drawMinimap() {
-        mCtx.clearRect(0, 0, 140, 140);
-        mCtx.fillStyle = 'rgba(15, 23, 42, 0.92)';
-        mCtx.fillRect(0, 0, 140, 140);
-
-        const scale = 64 / CONFIG.ARENA_HALF;
-        const cx = 70, cy = 70;
-
-        // Railway Track Circle
-        mCtx.beginPath();
-        mCtx.arc(cx, cy, CONFIG.TRACK_RADIUS * scale, 0, Math.PI * 2);
-        mCtx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
-        mCtx.lineWidth = 2;
-        mCtx.stroke();
-
-        // Podium
-        mCtx.beginPath();
-        mCtx.arc(cx, cy, 6.5 * scale, 0, Math.PI * 2);
-        mCtx.fillStyle = 'rgba(250, 204, 21, 0.35)';
-        mCtx.fill();
-
-        // Single Train Bastion on Minimap
-        const tx = cx + trainGroup.position.x * scale;
-        const tz = cy + trainGroup.position.z * scale;
-        mCtx.save();
-        mCtx.translate(tx, tz);
-        mCtx.rotate(trainGroup.rotation.y);
-        mCtx.fillStyle = state.trainTeam === 'FIDESZ' ? '#F36F21' : '#22C55E';
-        mCtx.strokeStyle = '#FFFFFF';
-        mCtx.lineWidth = 1.5;
-        mCtx.fillRect(-3.5, -7, 7, 14);
-        mCtx.strokeRect(-3.5, -7, 7, 14);
-        mCtx.restore();
-
-        // Citizens
-        citizens.forEach(c => {
-          mCtx.fillStyle = c.team === 'FIDESZ' ? '#F36F21' : (c.team === 'TISZA' ? '#22C55E' : '#94A3B8');
-          mCtx.fillRect(cx + c.mesh.position.x * scale - 1.5, cy + c.mesh.position.z * scale - 1.5, 3, 3);
-        });
-
-        // Named Agents
-        agents.forEach(a => {
-          if (!a.alive) return;
-          mCtx.beginPath();
-          mCtx.arc(cx + a.mesh.position.x * scale, cy + a.mesh.position.z * scale, 3, 0, Math.PI * 2);
-          mCtx.fillStyle = a.team === 'FIDESZ' ? '#F36F21' : '#22C55E';
-          mCtx.fill();
-        });
-
-        // Player arrow
-        const px = cx + camera.position.x * scale;
-        const pz = cy + camera.position.z * scale;
-        mCtx.save();
-        mCtx.translate(px, pz);
-        mCtx.rotate(-state.yaw);
-        mCtx.beginPath();
-        mCtx.moveTo(0, -6);
-        mCtx.lineTo(4, 5);
-        mCtx.lineTo(-4, 5);
-        mCtx.closePath();
-        mCtx.fillStyle = '#FACC15';
-        mCtx.fill();
-        mCtx.restore();
-      }
-
-      // --- MAIN SIMULATION LOOP ---
-      let lastTime = performance.now();
-      let passiveScoreTimer = 0;
-
-      function update(dt) {
-        if (state.mode !== 'PLAYING') return;
-
-        if (state.fireTimer > 0) state.fireTimer -= dt;
-        if (state.megaTimer > 0) state.megaTimer -= dt;
-        if (state.trainSwitchCooldown > 0) state.trainSwitchCooldown -= dt;
-        if (state.reloading) {
-          state.reloadTimer -= dt;
-          if (state.reloadTimer <= 0) {
-            state.reloading = false;
-            state.ammo = CONFIG.MAG_SIZE;
-          }
-        }
-        weaponGroup.position.z += (-0.52 - weaponGroup.position.z) * Math.min(1, dt * 14);
-
-        const gpMove = pollGamepad(dt);
-        let forwardInput = 0;
-        let strafeInput = 0;
-
-        if (keys['KeyW'] || keys['ArrowUp']) forwardInput += 1;
-        if (keys['KeyS'] || keys['ArrowDown']) forwardInput -= 1;
-        if (keys['KeyD']) strafeInput += 1;
-        if (keys['KeyA']) strafeInput -= 1;
-
-        forwardInput += -touchMove.z - gpMove.moveZ;
-        strafeInput += touchMove.x + gpMove.moveX;
-
-        const turningLeft = keys['ArrowLeft'];
-        const turningRight = keys['ArrowRight'];
-        if (turningLeft || turningRight) {
-          const dir = turningLeft ? 1 : -1;
-          state.tvTurnSpeed = Math.min(2.6, state.tvTurnSpeed + dt * 4.5);
-          state.yaw += dir * state.tvTurnSpeed * dt;
-          applyTvAutoAim(dt);
-        } else {
-          state.tvTurnSpeed = 0;
-        }
-
-        const forwardVec = new THREE.Vector3(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
-        const rightVec = new THREE.Vector3(Math.cos(state.yaw), 0, -Math.sin(state.yaw));
-
-        const moveVec = new THREE.Vector3();
-        moveVec.addScaledVector(forwardVec, forwardInput);
-        moveVec.addScaledVector(rightVec, strafeInput);
-        if (moveVec.lengthSq() > 1) moveVec.normalize();
-
-        const speed = CONFIG.PLAYER_SPEED * (keys['ShiftLeft'] ? CONFIG.SPRINT_MULT : 1);
-        camera.position.addScaledVector(moveVec, speed * dt);
-
-        state.velY -= 19.5 * dt;
-        camera.position.y += state.velY * dt;
-        if (camera.position.y <= CONFIG.PLAYER_HEIGHT) {
-          camera.position.y = CONFIG.PLAYER_HEIGHT;
-          state.velY = 0;
-          state.onGround = true;
-        }
-
-        resolveObstacles(camera.position);
-        camera.rotation.y = state.yaw;
-        camera.rotation.x = state.pitch;
-
-        // Station proximity prompt
-        const nearSt = isPlayerNearStation() && state.trainTeam !== state.playerTeam;
-        document.getElementById('station-prompt').classList.toggle('hidden', !nearSt);
-
-        // --- UPDATE SINGLE TRAIN BASTION ("MOZGÓ BÁSTYA") ---
-        state.trainAngle += 0.34 * dt;
-        const tx = Math.cos(state.trainAngle) * CONFIG.TRACK_RADIUS;
-        const tz = Math.sin(state.trainAngle) * CONFIG.TRACK_RADIUS;
-        trainGroup.position.set(tx, 0, tz);
-        trainGroup.rotation.y = -state.trainAngle;
-        trainGroup.updateMatrixWorld(true);
-
-        // Push player gently outside train hull if standing directly on the tracks
-        const localPlayer = trainGroup.worldToLocal(camera.position.clone());
-        if (Math.abs(localPlayer.x) < 1.75 && localPlayer.z > -6.1 && localPlayer.z < 5.7 && camera.position.y < 3.4) {
-          const pushSide = localPlayer.x >= 0 ? 1.85 : -1.85;
-          localPlayer.x = pushSide;
-          const pushedWorld = trainGroup.localToWorld(localPlayer);
-          camera.position.x = pushedWorld.x;
-          camera.position.z = pushedWorld.z;
-          resolveObstacles(camera.position);
-        }
-
-        // Bastion Turret attacks enemies & converts nearby citizens
-        state.trainFireTimer -= dt;
-        if (state.trainFireTimer <= 0) {
-          state.trainFireTimer = 1.35;
-          const turretWorld = new THREE.Vector3(0, 2.9, -3.1).applyMatrix4(trainGroup.matrixWorld);
-          let nearestTarget = null;
-          let minD = 30;
-
-          if (state.trainTeam !== state.playerTeam) {
-            const dp = turretWorld.distanceTo(camera.position);
-            if (dp < minD) {
-              minD = dp;
-              nearestTarget = camera.position.clone();
-            }
-          }
-
-          agents.forEach(a => {
-            if (!a.alive || a.team === state.trainTeam) return;
-            const d = turretWorld.distanceTo(a.mesh.position);
-            if (d < minD) {
-              minD = d;
-              nearestTarget = a.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0));
-            }
-          });
-
-          if (nearestTarget) {
-            const dir = new THREE.Vector3().subVectors(nearestTarget, turretWorld).normalize();
-            const driverLabel = state.trainTeam === 'FIDESZ' ? 'Lázár „MÁV-os” János (Bástya)' : 'Vitézy Dávid (Bástya)';
-            spawnProjectile(turretWorld, dir, state.trainTeam, false, driverLabel);
-          }
-
-          // Bastion rally aura on nearby citizens
-          const delta = state.trainTeam === 'FIDESZ' ? -35 : 35;
-          citizens.forEach(c => {
-            if (trainGroup.position.distanceTo(c.mesh.position) < 12) {
-              c.loyalty = Math.max(-100, Math.min(100, c.loyalty + delta));
-              updateCitizenAllegiance(c);
-            }
-          });
-        }
-
-        const diffMult = state.difficulty === 'EASY' ? 0.65 : (state.difficulty === 'HARD' ? 1.3 : 1.0);
-        let activeShootersFidesz = 0;
-        let activeShootersTisza = 0;
-        let aliveFidesz = 0;
-        let aliveTisza = 0;
-
-        agents.forEach(agent => {
-          if (!agent.alive) {
-            agent.respawnTimer -= dt;
-            if (agent.respawnTimer <= 0) {
-              agent.alive = true;
-              agent.hp = 100;
-              agent.mesh.visible = true;
-              if (agent.mesh.userData.hpFill) agent.mesh.userData.hpFill.scale.x = 1;
-              agent.mesh.position.set(agent.team === 'FIDESZ' ? -38 : 38, 0, (Math.random() - 0.5) * 26);
-            }
-            return;
-          }
-
-          if (agent.team === 'FIDESZ') aliveFidesz++;
-          else aliveTisza++;
-
-          // Make HP bar face camera
-          if (agent.mesh.userData.hpBar) {
-            agent.mesh.userData.hpBar.lookAt(camera.position);
-          }
-
-          let targetPos = null;
-          let targetIsCombat = false;
-          let minDist = 999;
-
-          if (agent.isEnemy) {
-            const dPlayer = agent.mesh.position.distanceTo(camera.position);
-            if (dPlayer < minDist) {
-              minDist = dPlayer;
-              targetPos = camera.position.clone();
-              targetIsCombat = true;
-            }
-          }
-
-          agents.forEach(other => {
-            if (other.alive && other.team !== agent.team) {
-              const d = agent.mesh.position.distanceTo(other.mesh.position);
-              if (d < minDist) {
-                minDist = d;
-                targetPos = other.mesh.position.clone();
-                targetIsCombat = true;
-              }
-            }
-          });
-
-          let nearestCit = null;
-          let minCitDist = 999;
-          citizens.forEach(c => {
-            if (c.team !== agent.team) {
-              const d = agent.mesh.position.distanceTo(c.mesh.position);
-              if (d < minCitDist) {
-                minCitDist = d;
-                nearestCit = c;
-              }
-            }
-          });
-
-          if (nearestCit && minCitDist < minDist * 0.85) {
-            targetPos = nearestCit.mesh.position.clone();
-            targetIsCombat = false;
-          }
-
-          if (targetPos) {
-            const toT = new THREE.Vector3().subVectors(targetPos, agent.mesh.position);
-            toT.y = 0;
-            const dist = toT.length();
-            if (dist > 0.1) {
-              toT.normalize();
-              agent.mesh.rotation.y = Math.atan2(toT.x, toT.z);
-              const stopDist = targetIsCombat ? 13 : 5;
-              if (dist > stopDist) {
-                agent.mesh.position.addScaledVector(toT, 5.4 * diffMult * dt);
-              } else {
-                agent.mesh.position.x += Math.cos(agent.wanderAngle) * 2.8 * dt;
-                agent.mesh.position.z += Math.sin(agent.wanderAngle) * 2.8 * dt;
-              }
-            }
-          }
-
-          resolveObstacles(agent.mesh.position);
-
-          // AI agent captures railway station if opposing team controls the single Train Bastion
-          if (state.trainTeam !== agent.team && state.trainSwitchCooldown <= 0) {
-            for (let s = 0; s < stations.length; s++) {
-              if (Math.hypot(agent.mesh.position.x - stations[s].x, agent.mesh.position.z - stations[s].z) < 3.6) {
-                state.trainSwitchCooldown = 10.0;
-                captureTrainForTeam(agent.team, agent.name);
-                break;
-              }
-            }
-          }
-
-          agent.megaTimer -= dt * diffMult;
-          if (agent.megaTimer <= 0 && nearestCit && minCitDist < 11) {
-            agent.megaTimer = 4.2 + Math.random() * 2.0;
-            triggerShockwave(agent.mesh.position, agent.team);
-            const delta = agent.team === 'FIDESZ' ? -55 : 55;
-            citizens.forEach(c => {
-              if (agent.mesh.position.distanceTo(c.mesh.position) < 11) {
-                c.loyalty = Math.max(-100, Math.min(100, c.loyalty + delta));
-                updateCitizenAllegiance(c);
-              }
-            });
-          }
-
-          agent.fireTimer -= dt * diffMult;
-          const teamShooters = agent.team === 'FIDESZ' ? activeShootersFidesz : activeShootersTisza;
-          if (agent.fireTimer <= 0 && targetIsCombat && targetPos && minDist < 30 && teamShooters < 4) {
-            if (agent.team === 'FIDESZ') activeShootersFidesz++;
-            else activeShootersTisza++;
-            agent.fireTimer = 1.6 + Math.random() * 1.4;
-            const origin = agent.mesh.position.clone().add(new THREE.Vector3(0, 1.35, 0));
-            const dir = new THREE.Vector3().subVectors(targetPos, origin).normalize();
-            dir.x += (Math.random() - 0.5) * 0.14;
-            dir.z += (Math.random() - 0.5) * 0.14;
-            dir.normalize();
-            spawnProjectile(origin, dir, agent.team, false, agent.name);
-          }
-        });
-
-        let countFidesz = 0;
-        let countTisza = 0;
-        let countNeutral = 0;
-
-        citizens.forEach(c => {
-          if (c.team === 'FIDESZ') countFidesz++;
-          else if (c.team === 'TISZA') countTisza++;
-          else countNeutral++;
-
-          if (c.team === 'NEUTRAL') {
-            c.changeTimer -= dt;
-            if (c.changeTimer <= 0) {
-              c.moveAngle = Math.random() * Math.PI * 2;
-              c.changeTimer = 2 + Math.random() * 3;
-            }
-            c.mesh.position.x += Math.cos(c.moveAngle) * 2.2 * dt;
-            c.mesh.position.z += Math.sin(c.moveAngle) * 2.2 * dt;
-          } else {
-            const rallyPoint = new THREE.Vector3(c.team === 'FIDESZ' ? -3.2 : 3.2, 0, 0);
-            const toRally = new THREE.Vector3().subVectors(rallyPoint, c.mesh.position);
-            toRally.y = 0;
-            if (toRally.length() > 3.2) {
-              toRally.normalize();
-              c.mesh.position.addScaledVector(toRally, 3.6 * dt);
-            }
-          }
-          resolveObstacles(c.mesh.position);
-        });
-
-        for (let i = projectiles.length - 1; i >= 0; i--) {
-          const p = projectiles[i];
+      function updateProjectiles(dt) {
+        const p0 = duel.player, b0 = duel.bot;
+        for (let i = duel.projectiles.length - 1; i >= 0; i--) {
+          const p = duel.projectiles[i];
           p.life -= dt;
-          p.mesh.position.addScaledVector(p.vel, dt);
-
+          const steps = Math.max(1, Math.ceil(p.vel.length() * dt / 0.5)), sd = dt / steps;
           let hit = false;
-
-          // Full-length bounding box shield check against the single armored Train Bastion
-          const localProj = trainGroup.worldToLocal(p.mesh.position.clone());
-          if (Math.abs(localProj.x) < 1.35 && localProj.y > 0.1 && localProj.y < 3.05 && localProj.z > -5.9 && localProj.z < 5.3) {
-            hit = true;
-          }
-
-          if (!hit && p.team !== state.playerTeam && p.mesh.position.distanceTo(camera.position) < 1.1) {
-            hit = true;
-            state.hp = Math.max(0, state.hp - 8);
-            if (state.hp <= 0) {
-              state.hp = 100;
-              camera.position.set(state.playerTeam === 'FIDESZ' ? -41 : 41, CONFIG.PLAYER_HEIGHT, 0);
-              if (p.team === 'FIDESZ') state.scoreFidesz = Math.min(CONFIG.WIN_SCORE, state.scoreFidesz + 6);
-              else state.scoreTisza = Math.min(CONFIG.WIN_SCORE, state.scoreTisza + 6);
-              pushEvent(`${p.shooterName} kiütött! Újraéledtél (+6 ellenfél pont)`, '#EF4444');
+          for (let s = 0; s < steps && !hit; s++) {
+            const pp = p.mesh.position;
+            pp.addScaledVector(p.vel, sd);
+            if (Math.abs(pp.x - ARENA.x) > ARENA.half || Math.abs(pp.z - ARENA.z) > ARENA.half || pp.y < 0) { hit = true; break; }
+            for (let k = 0; k < arenaObstacles.length; k++) {
+              const o = arenaObstacles[k];
+              if (Math.abs(pp.x - o.x) < o.hx && Math.abs(pp.z - o.z) < o.hz && pp.y < o.top) { hit = true; break; }
             }
-          }
-
-          if (!hit) {
-            for (let j = 0; j < agents.length; j++) {
-              const a = agents[j];
-              if (!a.alive || a.team === p.team) continue;
-              const center = a.mesh.position.clone().add(new THREE.Vector3(0, 1.0, 0));
-              if (p.mesh.position.distanceTo(center) < 0.95) {
+            if (hit) break;
+            if (p.owner === 'bot') {
+              const feet = camera.position.y - EYE_HEIGHT;
+              if (Math.hypot(pp.x - camera.position.x, pp.z - camera.position.z) < 0.55 && pp.y > feet && pp.y < feet + 1.9) {
                 hit = true;
-                a.hp -= 34;
-                if (a.mesh.userData.hpFill) {
-                  a.mesh.userData.hpFill.scale.x = Math.max(0.01, a.hp / 100);
-                }
-                if (p.fromPlayer) {
-                  playSound('hit');
-                  showHitmarker();
-                }
-                if (a.hp <= 0) {
-                  a.alive = false;
-                  a.mesh.visible = false;
-                  a.respawnTimer = 4.5;
-                  if (p.team === 'FIDESZ') state.scoreFidesz = Math.min(CONFIG.WIN_SCORE, state.scoreFidesz + 4);
-                  else state.scoreTisza = Math.min(CONFIG.WIN_SCORE, state.scoreTisza + 4);
-                  pushEvent(`${p.shooterName} → ${a.name} (+4 pont)`, p.team === 'FIDESZ' ? '#F36F21' : '#22C55E');
-                }
-                break;
+                hitFighter(p0, p.dmg, pp.y > feet + 1.5);
               }
+            } else if (Math.hypot(pp.x - b0.pos.x, pp.z - b0.pos.z) < 0.6 && pp.y > 0 && pp.y < 1.95) {
+              hit = true;
+              hitFighter(b0, p.dmg, pp.y > 1.55);
             }
           }
-
-          if (hit || p.life <= 0) {
-            scene.remove(p.mesh);
-            projectiles.splice(i, 1);
-          }
-        }
-
-        for (let i = shockwaves.length - 1; i >= 0; i--) {
-          const s = shockwaves[i];
-          s.age += dt;
-          const t = s.age / s.maxAge;
-          const sc = 1 + t * 14;
-          s.mesh.scale.set(sc, sc, 1);
-          s.mesh.material.opacity = 0.85 * (1 - t);
-          if (t >= 1) {
-            scene.remove(s.mesh);
-            shockwaves.splice(i, 1);
-          }
-        }
-
-        passiveScoreTimer += dt;
-        if (passiveScoreTimer >= 2.2) {
-          passiveScoreTimer = 0;
-          if (countFidesz > 0) {
-            state.scoreFidesz = Math.min(CONFIG.WIN_SCORE, state.scoreFidesz + Math.ceil(countFidesz * 0.35));
-          }
-          if (countTisza > 0) {
-            state.scoreTisza = Math.min(CONFIG.WIN_SCORE, state.scoreTisza + Math.ceil(countTisza * 0.35));
-          }
-          // Single Train Bastion bonus point every tick
-          if (state.trainTeam === 'FIDESZ') {
-            state.scoreFidesz = Math.min(CONFIG.WIN_SCORE, state.scoreFidesz + 1);
-          } else {
-            state.scoreTisza = Math.min(CONFIG.WIN_SCORE, state.scoreTisza + 1);
-          }
-        }
-
-        document.getElementById('score-fidesz').textContent = state.scoreFidesz;
-        document.getElementById('score-tisza').textContent = state.scoreTisza;
-        const total = Math.max(1, state.scoreFidesz + state.scoreTisza);
-        const fPct = state.scoreFidesz === 0 && state.scoreTisza === 0 ? 50 : (state.scoreFidesz / total) * 100;
-        document.getElementById('bar-fidesz').style.width = `${fPct}%`;
-        document.getElementById('bar-tisza').style.width = `${100 - fPct}%`;
-
-        document.getElementById('alive-fidesz').textContent = aliveFidesz;
-        document.getElementById('alive-tisza').textContent = aliveTisza;
-        document.getElementById('cit-fidesz').textContent = countFidesz;
-        document.getElementById('cit-neutral').textContent = countNeutral;
-        document.getElementById('cit-tisza').textContent = countTisza;
-
-        document.getElementById('hp-text').textContent = state.hp;
-        document.getElementById('hp-bar-fill').style.width = `${state.hp}%`;
-        document.getElementById('ammo-text').textContent = `${state.ammo} / ${CONFIG.MAG_SIZE}`;
-        document.getElementById('reload-tag').textContent = state.reloading ? '(TÖLTÉS...)' : '';
-        document.getElementById('mega-text').textContent = state.megaTimer > 0 ? `${state.megaTimer.toFixed(1)}s` : 'KÉSZ';
-        document.getElementById('mega-text').style.color = state.megaTimer > 0 ? '#FACC15' : '#4ADE80';
-
-        drawMinimap();
-
-        if (!state.matchEnded && (state.scoreFidesz >= CONFIG.WIN_SCORE || state.scoreTisza >= CONFIG.WIN_SCORE)) {
-          state.matchEnded = true;
-          state.mode = 'GAMEOVER';
-          const winner = state.scoreFidesz >= CONFIG.WIN_SCORE ? 'FIDESZ' : 'TISZA PÁRT';
-          openPause(
-            `🏆 ${winner} Győzelem!`,
-            `Végeredmény — FIDESZ: ${state.scoreFidesz} pont | TISZA: ${state.scoreTisza} pont`
-          );
+          if (hit || p.life <= 0) { scene.remove(p.mesh); duel.projectiles.splice(i, 1); }
         }
       }
 
+      function updatePlayer(dt, canMove) {
+        const p = duel.player;
+        camera.rotation.y = duel.yaw;
+        camera.rotation.x = duel.pitch;
+        p.fireCd -= dt;
+        weaponGroup.position.z += (-0.52 - weaponGroup.position.z) * Math.min(1, dt * 14);
+        if (!canMove) return;
+        let f = 0, st = 0;
+        if (keys.KeyW || keys.ArrowUp) f += 1;
+        if (keys.KeyS || keys.ArrowDown) f -= 1;
+        if (keys.KeyD || keys.ArrowRight) st += 1;
+        if (keys.KeyA || keys.ArrowLeft) st -= 1;
+        f += -touchMove.z; st += touchMove.x;
+        const fv = new THREE.Vector3(-Math.sin(duel.yaw), 0, -Math.cos(duel.yaw));
+        const rv = new THREE.Vector3(Math.cos(duel.yaw), 0, -Math.sin(duel.yaw));
+        const mv = new THREE.Vector3().addScaledVector(fv, f).addScaledVector(rv, st);
+        if (mv.lengthSq() > 1) mv.normalize();
+        const speed = p.st.speed * ((keys.ShiftLeft || keys.ShiftRight) ? 1.35 : 1);
+        camera.position.addScaledVector(mv, speed * dt);
+        duel.velY -= 22 * dt;
+        camera.position.y += duel.velY * dt;
+        if (camera.position.y <= EYE_HEIGHT) { camera.position.y = EYE_HEIGHT; duel.velY = 0; }
+        resolveCircle(camera.position, 0.45, camera.position.y - EYE_HEIGHT);
+        if (duel.fire) playerFire();
+      }
+
+      function updateDuel(dt) {
+        duel.t += dt;
+        if (dt > 0) {
+          duel.vel.set((camera.position.x - duel.prev.x) / dt, 0, (camera.position.z - duel.prev.z) / dt);
+          duel.prev.copy(camera.position);
+        }
+        const b = duel.bot;
+        b.mesh.userData.hpBar.lookAt(camera.position);
+        b.mesh.userData.emblem.rotation.y += dt * 1.5;
+        if (duel.phase === 'INTRO') {
+          updatePlayer(dt, false);
+          if (duel.t > 1.6) {
+            const n = 3 - Math.floor((duel.t - 1.6) / 0.7);
+            if (n >= 1) {
+              if (ui('banner-t').textContent !== String(n)) { ui('banner-t').textContent = String(n); ui('banner-s').textContent = ''; SND.tick(); }
+            } else {
+              duel.phase = 'FIGHT'; duel.t = 0; b.reactT = b.react;
+              setBanner('TŰZ!', '', '#EF4444');
+            }
+          }
+        } else if (duel.phase === 'FIGHT') {
+          duel.timeLeft -= dt;
+          if (duel.t > 0.7 && ui('banner-t').textContent === 'TŰZ!') setBanner('');
+          ui('duel-timer').textContent = Math.max(0, Math.ceil(duel.timeLeft));
+          updatePlayer(dt, true);
+          updateBot(dt);
+          updateProjectiles(dt);
+          const p = duel.player;
+          let over = false, playerWon = false;
+          if (b.hp <= 0) { over = true; playerWon = true; }
+          else if (p.hp <= 0) { over = true; playerWon = false; }
+          else if (duel.timeLeft <= 0) {
+            over = true;
+            const rp = p.hp / p.maxHp, rb = b.hp / b.maxHp;
+            if (rp === rb) playerWon = !p.isAtk; // döntetlennél a védő győz
+            else playerWon = rp > rb;
+          }
+          if (over) {
+            duel.phase = 'OUTRO'; duel.t = 0; duel.fire = false;
+            duel.attackerWon = playerWon ? p.isAtk : b.isAtk;
+            const w = playerWon ? p : b;
+            setBanner(playerWon ? '🏆 GYŐZTÉL!' : 'VERESÉG', `${PIECE_NAMES[w.type]} (${TEAMS[w.side].name}) nyerte a párbajt – ${duel.attackerWon ? 'a támadó' : 'a védő'} győzött.`, playerWon ? '#4ADE80' : '#EF4444');
+            if (playerWon) SND.win(); else SND.lose();
+          }
+        } else if (duel.phase === 'OUTRO') {
+          updatePlayer(dt, false);
+          updateProjectiles(dt);
+          if (duel.t > 2.6) endDuel(duel.attackerWon);
+        }
+      }
+
+      // ===== KAMERA (sakk mód) =====
+      function updateChessCamera() {
+        const cp = Math.cos(orbit.pitch), sp = Math.sin(orbit.pitch), t = orbit.target;
+        camera.position.set(t.x + Math.sin(orbit.yaw) * cp * orbit.dist, t.y + sp * orbit.dist, t.z + Math.cos(orbit.yaw) * cp * orbit.dist);
+        camera.lookAt(t);
+      }
+      function resetCamera() {
+        orbit.yaw = game.playerSide === 0 ? 0 : Math.PI;
+        orbit.pitch = 0.92; orbit.dist = 30;
+      }
+
+      // ===== BEMENET =====
+      const touchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+      function lockPointer() {
+        if (touchDevice) return;
+        try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {}
+      }
+      document.addEventListener('pointerlockchange', () => {
+        locked = document.pointerLockElement === canvas;
+        ui('lock-hint').classList.toggle('hidden', locked || mode !== 'DUEL' || touchDevice);
+      });
+
+      const ptr = { down: false, x: 0, y: 0, moved: 0, button: 0, id: null };
+      const raycaster = new THREE.Raycaster();
+      const ndc = new THREE.Vector2();
+      function pickAt(cx, cy) {
+        const r = canvas.getBoundingClientRect();
+        ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+        raycaster.setFromCamera(ndc, camera);
+        const targets = tiles.slice();
+        for (let i = 0; i < 64; i++) if (meshAt[i]) targets.push(meshAt[i].userData.collider);
+        const hits = raycaster.intersectObjects(targets, false);
+        if (!hits.length) return;
+        const o = hits[0].object;
+        const sq = o.userData.sq !== undefined ? o.userData.sq : o.parent.userData.sq;
+        if (sq !== undefined) onSquareClick(sq);
+      }
+
+      canvas.addEventListener('pointerdown', e => {
+        if (mode === 'CHESS') { ptr.down = true; ptr.x = e.clientX; ptr.y = e.clientY; ptr.moved = 0; ptr.button = e.button; }
+        else if (mode === 'DUEL') {
+          if (e.pointerType === 'touch') {
+            if (e.clientX > window.innerWidth * 0.35 && ptr.id === null) { ptr.id = e.pointerId; ptr.x = e.clientX; ptr.y = e.clientY; }
+          } else if (e.button === 0) {
+            duel.fire = duel.phase === 'FIGHT';
+            if (!locked) { lockPointer(); ptr.down = true; ptr.x = e.clientX; ptr.y = e.clientY; }
+          }
+        }
+      });
+      window.addEventListener('pointermove', e => {
+        if (mode === 'CHESS' && ptr.down) {
+          const dx = e.clientX - ptr.x, dy = e.clientY - ptr.y;
+          ptr.moved += Math.abs(dx) + Math.abs(dy);
+          if (ptr.moved > 8) { orbit.yaw -= dx * 0.006; orbit.pitch = clamp(orbit.pitch + dy * 0.004, 0.35, 1.3); }
+          ptr.x = e.clientX; ptr.y = e.clientY;
+        } else if (mode === 'DUEL') {
+          if (e.pointerType === 'touch') {
+            if (e.pointerId === ptr.id) {
+              duel.yaw -= (e.clientX - ptr.x) * 0.005;
+              duel.pitch = clamp(duel.pitch - (e.clientY - ptr.y) * 0.005, -1.2, 1.2);
+              ptr.x = e.clientX; ptr.y = e.clientY;
+            }
+          } else if (locked) {
+            duel.yaw -= e.movementX * 0.0024;
+            duel.pitch = clamp(duel.pitch - e.movementY * 0.0024, -1.25, 1.25);
+          } else if (ptr.down) {
+            duel.yaw -= (e.clientX - ptr.x) * 0.0034;
+            duel.pitch = clamp(duel.pitch - (e.clientY - ptr.y) * 0.0034, -1.25, 1.25);
+            ptr.x = e.clientX; ptr.y = e.clientY;
+          }
+        }
+      });
+      window.addEventListener('pointerup', e => {
+        if (mode === 'CHESS' && ptr.down) {
+          ptr.down = false;
+          if (ptr.moved <= 8 && ptr.button === 0) pickAt(e.clientX, e.clientY);
+        } else if (mode === 'DUEL') {
+          if (e.pointerType === 'touch') { if (e.pointerId === ptr.id) ptr.id = null; }
+          else { ptr.down = false; if (e.button === 0) duel.fire = false; }
+        }
+      });
+      window.addEventListener('contextmenu', e => e.preventDefault());
+      canvas.addEventListener('wheel', e => {
+        if (mode !== 'CHESS' && mode !== 'MENU') return;
+        orbit.dist = clamp(orbit.dist + Math.sign(e.deltaY) * 2, 16, 48);
+      }, { passive: true });
+
+      window.addEventListener('keydown', e => {
+        keys[e.code] = true;
+        if (e.code === 'Space' || e.key.indexOf('Arrow') === 0) { if (mode === 'DUEL') e.preventDefault(); }
+        if (mode === 'CHESS') {
+          if (e.code === 'KeyR') resetCamera();
+          if (e.code === 'Escape') clearSelection();
+        } else if (mode === 'DUEL' && e.code === 'Space' && duel.phase === 'FIGHT' && camera.position.y <= EYE_HEIGHT + 0.01) {
+          duel.velY = 7.6;
+        }
+      });
+      window.addEventListener('keyup', e => { keys[e.code] = false; });
+      window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; duel.fire = false; });
+
+      // Érintős joystick és gombok
+      const joyZone = ui('joystick-zone'), joyKnob = ui('joystick-knob');
+      let joyId = null;
+      function joyUpdate(t) {
+        const r = joyZone.getBoundingClientRect(), maxR = r.width / 2;
+        const dx = clamp(t.clientX - (r.left + maxR), -maxR, maxR), dy = clamp(t.clientY - (r.top + r.height / 2), -maxR, maxR);
+        joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+        touchMove.x = dx / maxR; touchMove.z = dy / maxR;
+      }
+      joyZone.addEventListener('touchstart', e => { e.preventDefault(); if (joyId === null) { joyId = e.changedTouches[0].identifier; joyUpdate(e.changedTouches[0]); } }, { passive: false });
+      joyZone.addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === joyId) joyUpdate(t); }, { passive: false });
+      const joyEnd = e => { for (const t of e.changedTouches) if (t.identifier === joyId) { joyId = null; joyKnob.style.transform = 'translate(0,0)'; touchMove.x = 0; touchMove.z = 0; } };
+      joyZone.addEventListener('touchend', joyEnd);
+      joyZone.addEventListener('touchcancel', joyEnd);
+      ui('t-fire').addEventListener('touchstart', e => { e.preventDefault(); duel.fire = duel.phase === 'FIGHT'; }, { passive: false });
+      ui('t-fire').addEventListener('touchend', () => { duel.fire = false; });
+      ui('t-fire').addEventListener('touchcancel', () => { duel.fire = false; });
+      ui('t-jump').addEventListener('touchstart', e => {
+        e.preventDefault();
+        if (mode === 'DUEL' && duel.phase === 'FIGHT' && camera.position.y <= EYE_HEIGHT + 0.01) duel.velY = 7.6;
+      }, { passive: false });
+
+      // ===== MENÜ, ÚJ JÁTÉK =====
+      function selectSide(s) {
+        game.menuSide = s;
+        ui('btn-side-0').className = 'choice' + (s === 0 ? ' sel-0' : '');
+        ui('btn-side-1').className = 'choice' + (s === 1 ? ' sel-1' : '');
+      }
+      function selectDiff(d) {
+        game.diff = d;
+        ['EASY', 'NORMAL', 'HARD'].forEach(k => { ui('btn-diff-' + k).className = 'choice' + (k === d ? ' sel-d' : ''); });
+      }
+      ui('btn-side-0').addEventListener('click', () => selectSide(0));
+      ui('btn-side-1').addEventListener('click', () => selectSide(1));
+      ['EASY', 'NORMAL', 'HARD'].forEach(k => ui('btn-diff-' + k).addEventListener('click', () => selectDiff(k)));
+
+      function newGame() {
+        tweens.length = 0;
+        game.playerSide = game.menuSide;
+        game.state = startState();
+        game.captured = [[], []];
+        game.lastMove = null;
+        game.selected = -1; game.moves = [];
+        for (let sq = 0; sq < 64; sq++) removePieceMesh(sq);
+        syncPieces(game.state);
+        resetCamera();
+        mode = 'CHESS';
+        ui('menu-screen').classList.add('hidden');
+        ui('end-screen').classList.add('hidden');
+        ui('chess-hud').classList.remove('hidden');
+        ui('cap-left-title').textContent = `Elvesztett bábuid (${TEAMS[game.playerSide].name})`;
+        ui('cap-right-title').textContent = `Ellenfél vesztesége (${TEAMS[1 - game.playerSide].name})`;
+        renderCaptured();
+        refreshHighlights();
+        if (game.playerSide === 0) { game.phase = 'IDLE'; updateStatus(); }
+        else { game.phase = 'BOT'; updateStatus('A bot gondolkodik…'); setTimeout(botTurn, 900); }
+      }
+      function toMenu() {
+        mode = 'MENU';
+        game.phase = 'MENU';
+        ui('chess-hud').classList.add('hidden');
+        ui('end-screen').classList.add('hidden');
+        ui('menu-screen').classList.remove('hidden');
+      }
+      ui('btn-start').addEventListener('click', newGame);
+      ui('btn-newgame').addEventListener('click', toMenu);
+      ui('btn-end-new').addEventListener('click', toMenu);
+      ui('btn-end-view').addEventListener('click', () => ui('end-screen').classList.add('hidden'));
+      ui('btn-cam').addEventListener('click', resetCamera);
+
+      // ===== FŐCIKLUS =====
+      game.state = startState();
+      syncPieces(game.state);
+      let lastTime = performance.now();
       function animate(now) {
         requestAnimationFrame(animate);
         const dt = Math.min(0.05, (now - lastTime) / 1000);
         lastTime = now;
-        update(dt);
+        updateTweens(dt);
+        if (mode === 'MENU') { orbit.yaw += dt * 0.07; updateChessCamera(); }
+        else if (mode === 'CHESS') updateChessCamera();
+        else if (mode === 'DUEL') updateDuel(dt);
         renderer.render(scene, camera);
       }
-
       window.addEventListener('resize', () => {
         camera.aspect = window.innerWidth / window.innerHeight;
         camera.updateProjectionMatrix();
         renderer.setSize(window.innerWidth, window.innerHeight);
       });
-
       animate(performance.now());
+
     })();
   </script>
 </body>

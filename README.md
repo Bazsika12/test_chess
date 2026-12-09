@@ -1,23 +1,21 @@
-> **Fontos jogi nyilatkozat (Disclaimer):** Ez egy **kitalált, nem valós, szórakoztató célú játék** (politikai szatíra és paródia). A játékban szereplő események, helyszínek, fegyverek és interakciók kizárólag a képzelet szüleményei, nem tükröznek valós eseményeket, és nem állnak kapcsolatban egyik említett politikai párttal, szervezettel vagy közszereplővel sem.
+> **Fontos jogi nyilatkozat (Disclaimer):** Ez egy **kitalált, szórakoztató célú játék**. A szereplők (Narancs és Zöld tábor bábui) kitalált karakterek, a Parlament csupán díszlet. A játék nem kapcsolódik valós eseményekhez, pártokhoz, szervezetekhez vagy közszereplőkhöz.
 
-# FIDESZ vs. TISZA – 3D Kampány Aréna & Mozgó Bástya
+# FPS Sakk – Parlament tér
 
-Böngészőben futó, 3D-s kitalált arénajáték, amelyben a két tábor képviselői mérkőznek meg a polgárok szimpátiájáért és a pályán köröző egyetlen páncélozott **Mozgó Bástya** vonat irányításáért.
+Böngészőben futó 3D sakkjáték a Parlament előtt. A sakk szabályos (sáncolás, en passant, matt, patt), de **ha egy lépés ütés, vagy sakkot ad, lövöldözős párbaj dönt** a támadó és a védő bábu között – te mindig a saját bábuddal harcolsz a bot ellen.
 
-## Élő tesztoldal
-▶ **[Játék indítása – https://bazsika12.github.io/test_chess/](https://bazsika12.github.io/test_chess/)**
-
-## Főbb jellemzők
-* **27 nevesített szereplő** lebegő névtáblával és életerő-jelzővel
-* **Egyetlen Mozgó Bástya páncélvonat**, amelyet az északi és déli váltóállomásoknál lehet átvenni (Lázár „MÁV-os” János vagy Vitézy Dávid vezetésével)
-* **Kettős játékmechanika:** taktikai impulzusvető és tömegtoborzó szónoki megafon
-* **Többplatformos vezérlés:** PC, mobil/tablet érintőképernyő, kontroller és Smart TV távirányító
+## Párbaj szabályai
+* **Mikor indul?** Ütésnél (pl. gyalog ütné a gyalogot) és sakkadásnál (pl. a királynő sakkot ad a királynak). Ez a bot lépéseire is igaz.
+* **Támadó győz:** a lépés érvényes (az ütés megtörténik / a sakk megmarad).
+* **Védő győz:** ütésnél a támadó bábu kiesik; sakknál a lépés visszavonódik. A király támadóként sosem esik ki, csak a lépése vonódik vissza.
+* **Időkorlát:** 45 mp; lejáratkor a nagyobb életerő-arány nyer, döntetlennél a védő.
+* A bábutípus határozza meg az életerőt, sebességet és sebzést (a királynő erős, a gyalog gyenge). Fejlövés dupla sebzés.
 
 ## Irányítás
+| Mód | Vezérlés |
+| :--- | :--- |
+| **Sakk (PC)** | Bal klikk: bábu/mező választás • jobb gomb vagy húzás: kamera forgatás • görgő: nagyítás • `R`: kamera visszaállítása |
+| **Párbaj (PC)** | `W A S D` mozgás • egér célzás • bal gomb: lövés • `Shift`: futás • `Space`: ugrás |
+| **Mobil / tablet** | Sakk: koppintás + húzás a kamerához • Párbaj: bal joystick, jobb oldal húzása = nézés, 🔥 lövés, ⤒ ugrás |
 
-| Eszköz | Mozgás és Célzás | Akciók |
-| :--- | :--- | :--- |
-| **PC (Billentyűzet + Egér)** | `W A S D` + Egér (`Shift`: sprint, `Space`: ugrás) | Bal klikk: Lövés • Jobb klikk / `E`: Megafon • `F`: Vonatváltó • `R`: Töltés |
-| **Smart TV távirányító** | Nyílgombok (automatikus célzásrásegítéssel) | `OK`: Lövés • Zöld gomb: Megafon • Sárga gomb: Vonatváltó • Piros gomb: Töltés |
-| **Mobil / Tablet** | Bal oldali virtuális joystick + jobb oldali kameraforgatás | Képernyőn lévő érintőgombok |
-| **Kontroller (Gamepad)** | Bal kar: Mozgás • Jobb kar: Célzás | `R2`: Lövés • `L2`: Megafon • `Y / Háromszög`: Vonatváltó • `X / Négyzet`: Töltés |
+A bot nehézsége (Újonc / Taktikus / Nagymester) a sakkozás erejét és a párbaj-célzást is módosítja.
