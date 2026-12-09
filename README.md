@@ -5,8 +5,7 @@
 Böngészőben futó, 3D-s kitalált arénajáték, amelyben a két tábor képviselői mérkőznek meg a polgárok szimpátiájáért és a pályán köröző egyetlen páncélozott **Mozgó Bástya** vonat irányításáért.
 
 ## Élő tesztoldal
-A játék telepítés nélkül kipróbálható itt:  
-`https://FELHASZNALONEVED.github.io/TAROLO-NEVED/`
+▶ **[Játék indítása – https://bazsika12.github.io/test_chess/](https://bazsika12.github.io/test_chess/)**
 
 ## Főbb jellemzők
 * **27 nevesített szereplő** lebegő névtáblával és életerő-jelzővel
