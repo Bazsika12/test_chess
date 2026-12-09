@@ -66,6 +66,8 @@
     #duel-hud { position: fixed; inset: 0; z-index: 12; pointer-events: none; }
     .fighter { position: absolute; top: 12px; width: min(300px, 38vw); }
     #fighter-left { left: 12px; } #fighter-right { right: 12px; text-align: right; }
+    .fighter .face { width: 46px; height: 46px; float: left; margin-right: 10px; }
+    .fighter .face.r { float: right; margin: 0 0 0 10px; }
     .fighter .nm { font-size: 14px; font-weight: 800; }
     .fighter .sub { font-size: 11px; color: #94A3B8; }
     .hpbar { height: 12px; background: #1E293B; border-radius: 999px; overflow: hidden; margin-top: 6px; border: 1px solid rgba(255,255,255,.15); }
@@ -158,12 +160,12 @@
   <div id="duel-hud" class="hidden">
     <div id="hurt-flash"></div>
     <div class="panel fighter" id="fighter-left">
-      <div class="nm" id="fl-name">–</div><div class="sub" id="fl-sub">–</div>
+      <canvas class="face" id="fl-face" width="72" height="72"></canvas><div class="nm" id="fl-name">–</div><div class="sub" id="fl-sub">–</div>
       <div class="hpbar"><div id="fl-hp" style="background:linear-gradient(90deg,#EA580C,#F28C28)"></div></div>
     </div>
     <div id="duel-timer">45</div>
     <div class="panel fighter" id="fighter-right">
-      <div class="nm" id="fr-name">–</div><div class="sub" id="fr-sub">–</div>
+      <canvas class="face r" id="fr-face" width="72" height="72"></canvas><div class="nm" id="fr-name">–</div><div class="sub" id="fr-sub">–</div>
       <div class="hpbar"><div id="fr-hp" style="background:linear-gradient(90deg,#16A34A,#4ADE80)"></div></div>
     </div>
     <div id="crosshair"></div>
@@ -784,7 +786,7 @@
       ];
       const colliderMat = new THREE.MeshBasicMaterial({ visible: false });
 
-      function buildPieceMesh(type, side) {
+      function buildPieceMesh(type, side, charId) {
         const g = new THREE.Group();
         const mat = pieceMats[side];
         const add = (geo, x, y, z) => {
@@ -817,6 +819,7 @@
           }
           add(G('sph.2', () => new THREE.SphereGeometry(0.2, 10, 8)), 0, 3.7, 0);
         } else if (type === 6) {
+          if (side === 0) { const bl = add(G('sph.8', () => new THREE.SphereGeometry(0.8, 18, 14)), 0, 1.55, 0.15); bl.scale.set(1, 0.95, 1); }   // a Narancs király nagy hasa
           add(G('kingBody', () => lathe([[0, 0.4], [0.9, 0.4], [0.52, 1.3], [0.45, 2.6], [0.74, 2.8], [0.74, 3.0], [0, 3.0]])), 0, 0, 0);
           add(G('crossV', () => new THREE.BoxGeometry(0.28, 1.05, 0.28)), 0, 3.5, 0);
           add(G('crossH', () => new THREE.BoxGeometry(0.85, 0.28, 0.28)), 0, 3.65, 0);
@@ -832,6 +835,13 @@
           mane.rotation.x = 0.28;
           g.rotation.y = side === 0 ? Math.PI : 0;                                // a lovak az ellenfél felé néznek
         }
+        if (charId !== undefined && charId >= 0) {          // arc-portré a bábu feje fölött
+          const TOPS = { 1: 2.4, 2: 3.2, 3: 3.7, 4: 3.2, 5: 3.9, 6: 4.5 };
+          const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: getFaceTex(charId), transparent: true }));
+          sp.position.y = TOPS[type] + 1.0;
+          sp.scale.set(1.9, 1.9, 1);
+          g.add(sp);
+        }
         const col = new THREE.Mesh(G('collider', () => new THREE.CylinderGeometry(1.3, 1.3, 3.8, 8)), colliderMat);
         col.position.y = 1.9;
         g.add(col);
@@ -844,10 +854,11 @@
       const meshAt = new Array(64).fill(null);
       function sqPos(sq) { return new THREE.Vector3(((sq & 7) - 3.5) * SQ, BOARD_TOP, (3.5 - (sq >> 3)) * SQ); }
       function placePiece(sq, code) {
-        const m = buildPieceMesh(code & 7, code >> 3);
+        const m = buildPieceMesh(code & 7, code >> 3, game.ids[sq]);
         m.position.copy(sqPos(sq));
         m.userData.sq = sq;
         m.userData.code = code;
+        m.userData.charId = game.ids[sq];
         scene.add(m);
         meshAt[sq] = m;
       }
@@ -857,7 +868,7 @@
       function syncPieces(state) {
         for (let sq = 0; sq < 64; sq++) {
           const code = state.b[sq], m = meshAt[sq];
-          if (m && m.userData.code !== code) removePieceMesh(sq);
+          if (m && (m.userData.code !== code || m.userData.charId !== game.ids[sq])) removePieceMesh(sq);
           if (code && !meshAt[sq]) placePiece(sq, code);
         }
       }
@@ -893,10 +904,154 @@
         });
       })();
 
+
+      // ===== KITALÁLT SZEREPLŐK ÉS PROCEDURÁLIS ARCOK =====
+      // Index: 0-7 alapsor (a..h), 8-15 gyalogok (a..h). id = szín * 16 + index
+      const CHARS = [
+        [ // Narancs tábor
+          { n: 'Mozdonyi Jenő', train: true }, { n: 'Lovász Péter' }, { n: 'Fényes Kinga', f: true }, { n: 'Szalai Réka', f: true },
+          { n: 'Dorogi Lajos' }, { n: 'Hegyi Gergő' }, { n: 'Patkós Máté' }, { n: 'Sínai Kálmán' },
+          { n: 'Alma Alpár' }, { n: 'Borsos Bálint' }, { n: 'Csősz Tamás' }, { n: 'Dobos Antal' },
+          { n: 'Eper Eszter', f: true }, { n: 'Fűzi Alexandra', f: true }, { n: 'Gyöngyös Zsolt' }, { n: 'Hajdú György' }
+        ],
+        [ // Zöld tábor
+          { n: 'Vasúti Dávid', train: true }, { n: 'Romhányi Romulusz' }, { n: 'Ligeti Ágnes', f: true }, { n: 'Lombos Anita', f: true },
+          { n: 'Vízi Pál' }, { n: 'Réti Márk' }, { n: 'Nagy Elemér' }, { n: 'Pálya Gábor' },
+          { n: 'Tavasz Zoltán' }, { n: 'Bokor Andrea', f: true }, { n: 'Csermely Szabolcs' }, { n: 'Domb Zsolt' },
+          { n: 'Erdei László' }, { n: 'Forrás Márton' }, { n: 'Gyep Zoltán' }, { n: 'Hárs Viktória', f: true }
+        ]
+      ];
+      const charOf = id => (id >= 0 ? CHARS[id >> 4][id & 15] : null);
+      function initIds() {
+        const ids = new Array(64).fill(-1);
+        for (let c = 0; c < 8; c++) {
+          ids[c] = c; ids[8 + c] = 8 + c;                    // Narancs (világos)
+          ids[56 + c] = 16 + c; ids[48 + c] = 16 + 8 + c;    // Zöld (sötét)
+        }
+        return ids;
+      }
+
+      function mulberry(a) {
+        return function () {
+          a |= 0; a = (a + 0x6D2B79F5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      const faceCanvasCache = {};
+      const faceTexCache = {};
+      function getFaceCanvas(id) {
+        if (faceCanvasCache[id]) return faceCanvasCache[id];
+        const side = id >> 4, k = id & 15, ch = CHARS[side][k];
+        const rnd = mulberry(id * 7919 + 13);
+        const pick = arr => arr[Math.floor(rnd() * arr.length)];
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 256;
+        const ctx = c.getContext('2d');
+        const skin = pick(['#f6d3b3', '#efc09a', '#e0a97c', '#c98f63', '#a86b45', '#8a5535']);
+        const hairCol = pick(['#1a1411', '#2b1d14', '#4a2f1b', '#6b4a2b', '#8a6a3a', '#b8864b', '#9ca3af', '#d1d5db', '#7c2d12']);
+        const rx = 56 + rnd() * 12;
+        const female = !!ch.f;
+        const style = female ? pick(['long', 'bun', 'curly', 'side']) : pick(['short', 'side', 'bald', 'buzz', 'curly', 'short']);
+        ctx.save();
+        ctx.beginPath(); ctx.arc(128, 128, 124, 0, Math.PI * 2); ctx.clip();
+        const bg = ctx.createLinearGradient(0, 0, 0, 256);
+        bg.addColorStop(0, side === 0 ? '#fde7c8' : '#d6f7e0');
+        bg.addColorStop(1, side === 0 ? '#f4a95b' : '#6fd39a');
+        ctx.fillStyle = bg; ctx.fillRect(0, 0, 256, 256);
+        // váll + zakó + ing + nyakkendő
+        ctx.fillStyle = side === 0 ? '#b45309' : '#14532d';
+        ctx.beginPath(); ctx.ellipse(128, 268, 112, 66, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath(); ctx.moveTo(104, 206); ctx.lineTo(152, 206); ctx.lineTo(128, 256); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = skin; ctx.fillRect(110, 170, 36, 44);
+        if (!female) { ctx.fillStyle = side === 0 ? '#f8fafc' : '#facc15'; ctx.beginPath(); ctx.moveTo(122, 214); ctx.lineTo(134, 214); ctx.lineTo(138, 256); ctx.lineTo(128, 262); ctx.lineTo(118, 256); ctx.closePath(); ctx.fill(); }
+        // hosszú haj hátul
+        if (style === 'long') { ctx.fillStyle = hairCol; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(52, 50, 152, 170, 40) : ctx.rect(52, 50, 152, 170); ctx.fill(); }
+        // fülek
+        ctx.fillStyle = skin;
+        ctx.beginPath(); ctx.arc(128 - rx - 2, 126, 13, 0, Math.PI * 2); ctx.arc(128 + rx + 2, 126, 13, 0, Math.PI * 2); ctx.fill();
+        // arc
+        ctx.beginPath(); ctx.ellipse(128, 122, rx, 74, 0, 0, Math.PI * 2); ctx.fill();
+        // haj elől
+        ctx.fillStyle = hairCol;
+        const cap = (h) => { ctx.beginPath(); ctx.ellipse(128, 94, rx + 6, h, 0, Math.PI, 0); ctx.fill(); };
+        if (style === 'short') { cap(58); }
+        else if (style === 'buzz') { ctx.globalAlpha = 0.55; cap(52); ctx.globalAlpha = 1; }
+        else if (style === 'side') { cap(60); ctx.beginPath(); ctx.moveTo(70, 90); ctx.quadraticCurveTo(128, 40, 190, 96); ctx.lineTo(186, 70); ctx.quadraticCurveTo(128, 20, 72, 70); ctx.fill(); }
+        else if (style === 'long') { cap(60); }
+        else if (style === 'bun') { cap(56); ctx.beginPath(); ctx.arc(128, 32, 26, 0, Math.PI * 2); ctx.fill(); }
+        else if (style === 'curly') { for (let i = 0; i < 11; i++) { const a = Math.PI + (i / 10) * Math.PI; ctx.beginPath(); ctx.arc(128 + Math.cos(a) * (rx + 4), 94 + Math.sin(a) * 58, 17, 0, Math.PI * 2); ctx.fill(); } cap(46); }
+        else if (style === 'bald') { ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.ellipse(104, 62, 16, 8, -0.5, 0, Math.PI * 2); ctx.fill(); }
+        // arcpír
+        ctx.fillStyle = 'rgba(235,110,110,0.28)';
+        ctx.beginPath(); ctx.arc(92, 148, 12, 0, Math.PI * 2); ctx.arc(164, 148, 12, 0, Math.PI * 2); ctx.fill();
+        // szem + szemöldök
+        const eyeCol = pick(['#1f2937', '#3f6212', '#1e40af', '#78350f']);
+        const browTilt = (rnd() - 0.5) * 10;
+        [104, 152].forEach((x, i) => {
+          ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(x, 118, 14, 10, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = eyeCol; ctx.beginPath(); ctx.arc(x + (i ? -1 : 1), 119, 6, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(x + (i ? -1 : 1), 119, 2.6, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = female ? '#111' : hairCol; ctx.lineWidth = female ? 4 : 6; ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(x - 15, 98 + (i ? -browTilt : browTilt)); ctx.lineTo(x + 15, 98 + (i ? browTilt : -browTilt)); ctx.stroke();
+        });
+        // orr
+        ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(128, 122); ctx.quadraticCurveTo(118, 152, 130, 156); ctx.stroke();
+        // szakáll / bajusz (férfiak)
+        const facial = female ? 'none' : pick(['none', 'none', 'stache', 'beard', 'stubble']);
+        ctx.fillStyle = hairCol;
+        if (facial === 'beard') { ctx.beginPath(); ctx.ellipse(128, 150, rx - 2, 66, 0, 0.05 * Math.PI, 0.95 * Math.PI); ctx.fill(); ctx.fillStyle = skin; ctx.beginPath(); ctx.ellipse(128, 170, 24, 12, 0, 0, Math.PI * 2); ctx.fill(); }
+        if (facial === 'stache' || facial === 'beard') { ctx.fillStyle = hairCol; ctx.beginPath(); ctx.ellipse(116, 164, 17, 7, 0.25, 0, Math.PI * 2); ctx.ellipse(140, 164, 17, 7, -0.25, 0, Math.PI * 2); ctx.fill(); }
+        if (facial === 'stubble') { ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(128, 150, rx - 4, 62, 0, 0.1 * Math.PI, 0.9 * Math.PI); ctx.fill(); }
+        // száj
+        const mood = Math.floor(rnd() * 3);
+        ctx.strokeStyle = female ? '#be123c' : '#7f1d1d'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+        ctx.beginPath();
+        if (mood === 0) { ctx.arc(128, 168, 22, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke(); }
+        else if (mood === 1) { ctx.moveTo(110, 176); ctx.quadraticCurveTo(128, 186, 146, 176); ctx.stroke(); }
+        else { ctx.fillStyle = '#7f1d1d'; ctx.ellipse(128, 176, 14, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(118, 169, 20, 4); }
+        // szemüveg
+        if (rnd() < 0.38) {
+          ctx.strokeStyle = '#111827'; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.arc(104, 118, 19, 0, Math.PI * 2); ctx.moveTo(171, 118); ctx.arc(152, 118, 19, 0, Math.PI * 2);
+          ctx.moveTo(123, 116); ctx.lineTo(133, 116); ctx.stroke();
+        }
+        // mozdonyvezetői sapka
+        if (ch.train) {
+          ctx.fillStyle = '#1e3a8a'; ctx.beginPath(); ctx.ellipse(128, 70, 66, 34, 0, Math.PI, 0); ctx.fill();
+          ctx.fillStyle = '#dc2626'; ctx.fillRect(62, 66, 132, 9);
+          ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.ellipse(128, 77, 74, 9, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(128, 58, 6, 0, Math.PI * 2); ctx.fill();
+        }
+        // korona (király) / diadém (vezér)
+        if (k === 4) {
+          ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.moveTo(78, 58); ctx.lineTo(88, 22); ctx.lineTo(108, 46); ctx.lineTo(128, 14); ctx.lineTo(148, 46); ctx.lineTo(168, 22); ctx.lineTo(178, 58); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(128, 40, 6, 0, Math.PI * 2); ctx.fill();
+        } else if (k === 3) {
+          ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.moveTo(90, 56); ctx.lineTo(102, 30); ctx.lineTo(128, 46); ctx.lineTo(154, 30); ctx.lineTo(166, 56); ctx.closePath(); ctx.fill();
+        }
+        ctx.restore();
+        ctx.strokeStyle = side === 0 ? '#F28C28' : '#22C55E'; ctx.lineWidth = 10;
+        ctx.beginPath(); ctx.arc(128, 128, 122, 0, Math.PI * 2); ctx.stroke();
+        return (faceCanvasCache[id] = c);
+      }
+      function getFaceTex(id) {
+        return faceTexCache[id] || (faceTexCache[id] = new THREE.CanvasTexture(getFaceCanvas(id)));
+      }
+      function drawFaceTo(canvasEl, id) {
+        const ctx = canvasEl.getContext('2d');
+        ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+        ctx.drawImage(getFaceCanvas(id), 0, 0, canvasEl.width, canvasEl.height);
+      }
+
       // ===== ÁLLAPOT =====
       const ui = id => document.getElementById(id);
       let mode = 'MENU'; // MENU, CHESS, DUEL
-      const game = { state: null, playerSide: 0, diff: 'NORMAL', phase: 'MENU', captured: [[], []], lastMove: null, selected: -1, moves: [], menuSide: 0 };
+      const game = { ids: [], state: null, playerSide: 0, diff: 'NORMAL', phase: 'MENU', captured: [[], []], lastMove: null, selected: -1, moves: [], menuSide: 0 };
       const orbit = { yaw: 0, pitch: 0.92, dist: 30, target: new THREE.Vector3(0, 0, -4) };
       const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -1011,6 +1166,8 @@
         const p = s.b[sq];
         if (p && (p >> 3) === game.playerSide && s.turn === game.playerSide) {
           game.selected = sq;
+          const sc = charOf(game.ids[sq]);
+          if (sc) ui('status-msg').textContent = `${sc.n} – ${PIECE_NAMES[p & 7]}`;
           game.moves = legalMoves(s).filter(m => m.from === sq);
           game.moves.forEach(m => { m.duel = duelMove(s, m); });
           refreshHighlights();
@@ -1027,10 +1184,10 @@
         if (!m.cap && !checkers.length) { doMove(m, ns); return; }
         let info;
         if (m.cap) {
-          info = { kind: 'capture', mover, atkCode: s.b[m.from], defCode: m.cap };
+          info = { kind: 'capture', mover, atkCode: s.b[m.from], defCode: m.cap, atkId: game.ids[m.from], defId: game.ids[m.ep ? m.to + (mover === 0 ? -8 : 8) : m.to] };
         } else {
           const ck = checkers.indexOf(m.to) >= 0 ? m.to : checkers[0];
-          info = { kind: 'check', mover, atkCode: ns.b[ck], defCode: K | ((1 - mover) << 3) };
+          info = { kind: 'check', mover, atkCode: ns.b[ck], defCode: K | ((1 - mover) << 3), atkId: game.ids[ck === m.to ? m.from : ck], defId: game.ids[kSq] };
         }
         info.onEnd = attackerWon => resolveDuel(m, ns, info, attackerWon);
         startDuel(info);
@@ -1049,6 +1206,7 @@
           let castle = s.castle & ~(ROOK_RIGHTS[m.from] || 0);
           game.state = { b, turn: 1 - mover, castle, ep: -1, half: s.half + 1 };
           game.captured[mover].push(atkType);
+          game.ids[m.from] = -1;
           if (meshAt[m.from]) { fadeOutMesh(meshAt[m.from]); meshAt[m.from] = null; }
           game.lastMove = null;
           renderCaptured();
@@ -1065,13 +1223,17 @@
         const mesh = meshAt[m.from];
         const from = sqPos(m.from), to = sqPos(m.to);
         let capMesh = null;
+        const movedId = game.ids[m.from];
+        game.ids[m.from] = -1;
         if (m.cap) {
           const capSq = m.ep ? m.to + (mover === 0 ? -8 : 8) : m.to;
+          game.ids[capSq] = -1;
           capMesh = meshAt[capSq];
           meshAt[capSq] = null;
           game.captured[1 - mover].push(m.cap & 7);
           SND.capture();
         } else SND.move();
+        game.ids[m.to] = movedId;
         meshAt[m.from] = null;
         meshAt[m.to] = mesh;
         mesh.userData.sq = m.to;
@@ -1089,6 +1251,7 @@
         if (m.castle) {
           const rf = m.castle === 1 ? m.to + 1 : m.to - 2, rt = m.castle === 1 ? m.to - 1 : m.to + 1;
           const rm = meshAt[rf];
+          game.ids[rt] = game.ids[rf]; game.ids[rf] = -1;
           if (rm) {
             meshAt[rf] = null; meshAt[rt] = rm; rm.userData.sq = rt;
             const a = sqPos(rf), b = sqPos(rt);
@@ -1152,6 +1315,9 @@
       weaponGroup.position.set(0.32, -0.28, -0.52);
       weaponGroup.visible = false;
       camera.add(weaponGroup);
+      const sausageView = makeSausage(); sausageView.scale.setScalar(1.1); sausageView.visible = false;
+      const duckView = makeDuck(); duckView.visible = false;
+      weaponGroup.add(sausageView, duckView);
 
       const projGeo = new THREE.SphereGeometry(0.14, 8, 8);
       const projMats = [new THREE.MeshBasicMaterial({ color: 0xf28c28 }), new THREE.MeshBasicMaterial({ color: 0x22c55e })];
@@ -1164,26 +1330,84 @@
         fill.position.x = -0.47 * (1 - r);
       }
 
-      function buildFighterMesh(side, type) {
+      // Király-gegek: a Narancs király kolbászt, a Zöld király gumikacsát lő
+      function makeSausage() {
+        const g = new THREE.Group();
+        const mat = new THREE.MeshStandardMaterial({ color: 0xa8401f, roughness: 0.55 });
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.62, 10), mat);
+        body.rotation.x = Math.PI / 2;
+        const e1 = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), mat); e1.position.z = 0.31;
+        const e2 = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), mat); e2.position.z = -0.31;
+        const mustard = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.02, 0.4), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+        mustard.position.y = 0.09;
+        g.add(body, e1, e2, mustard);
+        return g;
+      }
+      function makeDuck() {
+        const g = new THREE.Group();
+        const yel = new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.4 });
+        const b = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), yel); b.scale.set(1, 0.8, 1.25);
+        const h = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), yel); h.position.set(0, 0.17, 0.2);
+        const beak = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.04, 0.12), new THREE.MeshBasicMaterial({ color: 0xf97316 })); beak.position.set(0, 0.16, 0.34);
+        g.add(b, h, beak);
+        return g;
+      }
+
+      function buildFighterMesh(side, type, charId) {
         const g = new THREE.Group();
         const body = new THREE.MeshStandardMaterial({ color: TEAMS[side].hex, roughness: 0.5 });
-        const skin = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.6 });
+        const skin = new THREE.MeshStandardMaterial({ color: 0xf1c9a0, roughness: 0.6 });
         const dark = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.4 });
+        const P = {};
         const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.3, 1.0, 12), body);
         torso.position.y = 1.15; torso.castShadow = true;
-        const legL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.65, 0.24), dark); legL.position.set(-0.14, 0.33, 0);
-        const legR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.65, 0.24), dark); legR.position.set(0.14, 0.33, 0);
-        const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12), skin);
-        head.position.y = 1.85; head.castShadow = true;
-        const visor = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.1, 0.2), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-        visor.position.set(0, 1.88, 0.15);
-        const gun = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 0.6), dark);
-        gun.position.set(0.36, 1.3, 0.35);
-        g.add(torso, legL, legR, head, visor, gun);
+        g.add(torso);
+        const mkLimb = (x, y, mat, w, h) => {
+          const piv = new THREE.Group(); piv.position.set(x, y, 0);
+          const limb = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), mat); limb.position.y = -h / 2; limb.castShadow = true;
+          piv.add(limb); g.add(piv); return piv;
+        };
+        P.legL = mkLimb(-0.14, 0.68, dark, 0.22, 0.68);
+        P.legR = mkLimb(0.14, 0.68, dark, 0.22, 0.68);
+        P.armL = mkLimb(-0.43, 1.58, body, 0.17, 0.62);
+        P.armR = mkLimb(0.43, 1.58, body, 0.17, 0.62);
+        [P.armL, P.armR].forEach(a => { const h = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), skin); h.position.y = -0.64; a.add(h); });
+        P.head = new THREE.Group(); P.head.position.y = 1.85;
+        const skull = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12), skin); skull.castShadow = true;
+        P.head.add(skull);
+        if (charId !== undefined && charId >= 0) {
+          const face = new THREE.Mesh(new THREE.CircleGeometry(0.235, 24), new THREE.MeshBasicMaterial({ map: getFaceTex(charId), transparent: true }));
+          face.position.z = 0.232;
+          P.head.add(face);
+        }
+        g.add(P.head);
+        P.gun = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 0.6), dark);
+        P.gun.position.set(0, -0.5, 0.28);
+        P.armR.add(P.gun);
+        if (charId === 4) {                                   // Narancs király: nagy has + kolbászfegyver
+          const belly = new THREE.Mesh(new THREE.SphereGeometry(0.5, 18, 14), body);
+          belly.scale.set(1.15, 1.0, 1.0); belly.position.set(0, 0.98, 0.16); belly.castShadow = true;
+          g.add(belly);
+          P.gun.visible = false;
+          P.gun = makeSausage(); P.gun.position.set(0, -0.5, 0.3); P.armR.add(P.gun);
+        } else if (charId === 20) {                           // Zöld király: gumikacsa-fegyver
+          P.gun.visible = false;
+          P.gun = makeDuck(); P.gun.position.set(0, -0.5, 0.3); P.armR.add(P.gun);
+        }
+        P.popcorn = new THREE.Group();
+        const cup = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.36, 0.26), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
+        P.popcorn.add(cup);
+        for (let i = 0; i < 7; i++) { const pc = new THREE.Mesh(new THREE.SphereGeometry(0.075, 6, 5), new THREE.MeshBasicMaterial({ color: 0xfde68a })); pc.position.set(-0.12 + (i % 4) * 0.08, 0.2 + (i % 2) * 0.05, (i % 3 - 1) * 0.06); P.popcorn.add(pc); }
+        P.popcorn.position.set(0, -0.55, 0.2); P.popcorn.visible = false;
+        P.armL.add(P.popcorn);
+        P.cape = new THREE.Group(); P.cape.position.set(0, 1.62, -0.28);
+        const capeMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.1), new THREE.MeshBasicMaterial({ color: TEAMS[side].hex, side: THREE.DoubleSide }));
+        capeMesh.position.y = -0.55; P.cape.add(capeMesh); P.cape.visible = false;
+        g.add(P.cape);
+        P.armR.rotation.x = -1.35; P.armL.rotation.x = -0.3;
         const emblem = buildPieceMesh(type, side);
         emblem.scale.setScalar(0.26);
         emblem.position.y = 2.35;
-        emblem.rotation.y = 0;
         g.add(emblem);
         const hpBg = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.14), new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide }));
         hpBg.position.y = 3.45;
@@ -1191,8 +1415,88 @@
         hpFill.position.z = 0.01;
         hpBg.add(hpFill);
         g.add(hpBg);
-        g.userData.hpBar = hpBg; g.userData.hpFill = hpFill; g.userData.emblem = emblem;
+        g.userData.hpBar = hpBg; g.userData.hpFill = hpFill; g.userData.emblem = emblem; g.userData.parts = P;
         return g;
+      }
+
+      // ===== GYŐZELMI EMOTE (külső nézetből, 3 mp) =====
+      const EMOTES = [
+        { k: 'cinema', t: '🍿 ABSZOLÚT MOZI 🍿' }, { k: 'dance', t: '💃 TÁNC! 💃' }, { k: 'hero', t: '🦸 SZUPERHŐS! 🦸' },
+        { k: 'spin', t: '🌀 PÖRGETŐ! 🌀' }, { k: 'chicken', t: '🐔 KAKASTÁNC! 🐔' }
+      ];
+      const EMOTE_TIME = 3.0;
+      function startEmote() {
+        const playerWon = duel.playerWon;
+        const w = playerWon ? duel.player : duel.bot;
+        let mesh;
+        if (playerWon) {
+          mesh = buildFighterMesh(w.side, w.type, w.charId);
+          mesh.position.set(camera.position.x, 0, camera.position.z);
+          scene.add(mesh);
+          duel.playerMesh = mesh;
+          if (duel.bot.mesh) duel.bot.mesh.visible = false;
+        } else mesh = duel.bot.mesh;
+        // A Zöld király (id 20) jelmondata: mindig az abszolút mozi; mindenki más véletlenszerűt kap.
+        const def = w.charId === 20 ? EMOTES[0] : EMOTES[Math.floor(Math.random() * EMOTES.length)];
+        const P = mesh.userData.parts;
+        P.gun.visible = false; P.popcorn.visible = def.k === 'cinema'; P.cape.visible = def.k === 'hero';
+        mesh.userData.hpBar.visible = false;
+        let dx = ARENA.x - mesh.position.x, dz = ARENA.z - mesh.position.z, len = Math.hypot(dx, dz);
+        if (len < 2) { dx = 0; dz = 1; len = 1; }
+        duel.emote = { mesh, P, kind: def.k, t: 0, fx: dx / len, fz: dz / len, baseYaw: Math.atan2(dx / len, dz / len) };
+        duel.phase = 'EMOTE'; duel.t = 0;
+        weaponGroup.visible = false;
+        duel.projectiles.forEach(p => scene.remove(p.mesh));
+        duel.projectiles.length = 0;
+        ui('duel-hud').classList.add('hidden');
+        const nm = (charOf(w.charId) || { n: PIECE_NAMES[w.type] }).n;
+        setBanner(def.t, `${nm} ünnepel!`, TEAMS[w.side].css);
+      }
+
+      function updateEmote(dt) {
+        const e = duel.emote, P = e.P, m = e.mesh;
+        e.t += dt;
+        const t = e.t;
+        [P.armL, P.armR, P.legL, P.legR].forEach(p => p.rotation.set(0, 0, 0));
+        P.head.rotation.set(0, 0, 0);
+        P.cape.rotation.set(0, 0, 0);
+        m.rotation.set(0, e.baseYaw, 0);
+        m.position.y = 0;
+        if (e.kind === 'cinema') {
+          P.armL.rotation.x = -1.25;
+          P.armR.rotation.x = -1.2 + Math.sin(t * 12) * 0.45;
+          P.head.rotation.x = Math.sin(t * 12) * 0.12;
+          m.rotation.z = Math.sin(t * 2) * 0.05;
+        } else if (e.kind === 'dance') {
+          const s = Math.sin(t * 9);
+          P.armR.rotation.z = 2.3 + s * 0.6; P.armL.rotation.z = -(2.3 - s * 0.6);
+          P.legL.rotation.x = s * 0.6; P.legR.rotation.x = -s * 0.6;
+          m.rotation.z = Math.sin(t * 4.5) * 0.14;
+          m.position.y = Math.abs(s) * 0.15;
+        } else if (e.kind === 'hero') {
+          P.armR.rotation.z = 0.9; P.armL.rotation.z = -0.9;
+          P.armR.rotation.x = 0.35; P.armL.rotation.x = 0.35;
+          P.legL.rotation.z = -0.22; P.legR.rotation.z = 0.22;
+          P.cape.rotation.x = 0.35 + Math.sin(t * 9) * 0.18;
+          P.head.rotation.x = -0.15;
+          m.position.y = 0.05 + Math.sin(t * 6) * 0.04;
+        } else if (e.kind === 'spin') {
+          m.rotation.y = e.baseYaw + t * 14;
+          P.armR.rotation.z = 1.5; P.armL.rotation.z = -1.5;
+          m.position.y = Math.abs(Math.sin(t * 5)) * 0.25;
+        } else {
+          const s = Math.sin(t * 18);
+          P.armR.rotation.z = 1.0 + s * 0.7; P.armL.rotation.z = -(1.0 + s * 0.7);
+          P.head.rotation.x = Math.sin(t * 14) * 0.3;
+          P.legL.rotation.x = Math.sin(t * 9) * 0.5; P.legR.rotation.x = -Math.sin(t * 9) * 0.5;
+          m.position.y = Math.abs(Math.sin(t * 7)) * 0.35;
+        }
+        // kamera: a győztes előtt, lassan lengve
+        const a = Math.sin(t * 0.9) * 0.5, ca = Math.cos(a), sa = Math.sin(a);
+        const cx = m.position.x + (e.fx * ca - e.fz * sa) * 4.6, cz = m.position.z + (e.fx * sa + e.fz * ca) * 4.6;
+        const lim = ARENA.half - 0.8;
+        camera.position.set(clamp(cx, ARENA.x - lim, ARENA.x + lim), 2.1, clamp(cz, ARENA.z - lim, ARENA.z + lim));
+        camera.lookAt(new THREE.Vector3(m.position.x, 1.25, m.position.z));
       }
 
       function resolveCircle(pos, r, feetY) {
@@ -1227,10 +1531,10 @@
       }
 
       function fighterNames(info) {
-        const t = c => `${PIECE_NAMES[c & 7]} (${TEAMS[c >> 3].name})`;
+        const t = (c, id) => `${(charOf(id) || { n: '?' }).n}, ${PIECE_NAMES[c & 7]} (${TEAMS[c >> 3].name})`;
         return info.kind === 'capture'
-          ? `${t(info.atkCode)} ütésre készül: ${t(info.defCode)}`
-          : `${t(info.atkCode)} sakkot ad: ${t(info.defCode)}`;
+          ? `${t(info.atkCode, info.atkId)} ütésre készül: ${t(info.defCode, info.defId)}`
+          : `${t(info.atkCode, info.atkId)} sakkot ad: ${t(info.defCode, info.defId)}`;
       }
 
       function startDuel(info) {
@@ -1241,12 +1545,14 @@
         const humanAtk = info.mover === game.playerSide;
         const mk = (code, isAtk, human) => {
           const type = code & 7, st = FIGHT_STATS[type], hp = Math.round(st.hp * HP_MULT);
-          return { code, type, side: code >> 3, st, hp, maxHp: hp, fireCd: 0, isAtk, human };
+          return { code, type, side: code >> 3, st, hp, maxHp: hp, fireCd: 0, isAtk, human, charId: -1 };
         };
         duel.player = mk(humanAtk ? info.atkCode : info.defCode, humanAtk, true);
         duel.bot = mk(humanAtk ? info.defCode : info.atkCode, !humanAtk, false);
+        duel.player.charId = humanAtk ? info.atkId : info.defId;
+        duel.bot.charId = humanAtk ? info.defId : info.atkId;
         const bot = duel.bot;
-        bot.mesh = buildFighterMesh(bot.side, bot.type);
+        bot.mesh = buildFighterMesh(bot.side, bot.type, bot.charId);
         bot.mesh.position.set(ARENA.x, 0, ARENA.z - 12);
         scene.add(bot.mesh);
         bot.pos = bot.mesh.position;
@@ -1261,10 +1567,15 @@
         gunAccent.material.color.setHex(TEAMS[duel.player.side].hex);
         gunAccent.material.emissive.setHex(TEAMS[duel.player.side].hex);
         weaponGroup.visible = true;
+        const altW = duel.player.charId === 4 || duel.player.charId === 20;
+        gunBody.visible = !altW; gunAccent.visible = !altW;
+        sausageView.visible = duel.player.charId === 4;
+        duckView.visible = duel.player.charId === 20;
         const lbl = (f, who) => {
-          ui(f + '-name').textContent = `${PIECE_NAMES[who.type]} – ${who.human ? 'TE' : 'BOT'}`;
+          ui(f + '-name').textContent = `${(charOf(who.charId) || { n: PIECE_NAMES[who.type] }).n}${who.human ? ' (TE)' : ''}`;
+          if (who.charId >= 0) drawFaceTo(ui(f + '-face'), who.charId);
           ui(f + '-name').style.color = TEAMS[who.side].css;
-          ui(f + '-sub').textContent = `${TEAMS[who.side].name} tábor • ${who.isAtk ? 'támadó' : 'védő'}`;
+          ui(f + '-sub').textContent = `${PIECE_NAMES[who.type]} • ${TEAMS[who.side].name} • ${who.isAtk ? 'támadó' : 'védő'}`;
         };
         lbl('fl', duel.player); lbl('fr', bot);
         ui('fl-hp').style.background = duel.player.side === 0 ? 'linear-gradient(90deg,#EA580C,#F28C28)' : 'linear-gradient(90deg,#16A34A,#4ADE80)';
@@ -1278,6 +1589,7 @@
 
       function endDuel(attackerWon) {
         if (duel.bot && duel.bot.mesh) { scene.remove(duel.bot.mesh); duel.bot.mesh = null; }
+        if (duel.playerMesh) { scene.remove(duel.playerMesh); duel.playerMesh = null; }
         duel.projectiles.forEach(p => scene.remove(p.mesh));
         duel.projectiles.length = 0;
         weaponGroup.visible = false;
@@ -1423,8 +1735,7 @@
           duel.prev.copy(camera.position);
         }
         const b = duel.bot;
-        b.mesh.userData.hpBar.lookAt(camera.position);
-        b.mesh.userData.emblem.rotation.y += dt * 1.5;
+        if (duel.phase !== 'EMOTE') { b.mesh.userData.hpBar.lookAt(camera.position); b.mesh.userData.emblem.rotation.y += dt * 1.5; }
         if (duel.phase === 'INTRO') {
           updatePlayer(dt, false);
           if (duel.t > 1.6) {
@@ -1455,6 +1766,7 @@
           }
           if (over) {
             duel.phase = 'OUTRO'; duel.t = 0; duel.fire = false;
+            duel.playerWon = playerWon;
             duel.attackerWon = playerWon ? p.isAtk : b.isAtk;
             const w = playerWon ? p : b;
             setBanner(playerWon ? '🏆 GYŐZTÉL!' : 'VERESÉG', `${PIECE_NAMES[w.type]} (${TEAMS[w.side].name}) nyerte a párbajt – ${duel.attackerWon ? 'a támadó' : 'a védő'} győzött.`, playerWon ? '#4ADE80' : '#EF4444');
@@ -1463,7 +1775,10 @@
         } else if (duel.phase === 'OUTRO') {
           updatePlayer(dt, false);
           updateProjectiles(dt);
-          if (duel.t > 2.6) endDuel(duel.attackerWon);
+          if (duel.t > 1.0) startEmote();
+        } else if (duel.phase === 'EMOTE') {
+          updateEmote(dt);
+          if (duel.t > EMOTE_TIME) endDuel(duel.attackerWon);
         }
       }
 
@@ -1607,6 +1922,7 @@
         tweens.length = 0;
         game.playerSide = game.menuSide;
         game.state = startState();
+        game.ids = initIds();
         game.captured = [[], []];
         game.lastMove = null;
         game.selected = -1; game.moves = [];
@@ -1639,6 +1955,7 @@
 
       // ===== FŐCIKLUS =====
       game.state = startState();
+      game.ids = initIds();
       syncPieces(game.state);
       let lastTime = performance.now();
       function animate(now) {

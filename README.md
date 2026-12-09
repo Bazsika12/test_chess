@@ -4,6 +4,11 @@
 
 Böngészőben futó 3D sakkjáték a Parlament előtt. A sakk szabályos (sáncolás, en passant, matt, patt), de **ha egy lépés ütés, vagy sakkot ad, lövöldözős párbaj dönt** a támadó és a védő bábu között – te mindig a saját bábuddal harcolsz a bot ellen.
 
+## Szereplők és emote-ok
+* **32 kitalált szereplő** (16 Narancs, 16 Zöld) saját nevvel és **egyedi, procedurálisan rajzolt rajzfilmarccal** – a bábuk fölött arcportré lebeg, a párbajban pedig az arc a harcos fején és a HUD-on is látszik. A bástyák vonatvezetők (sapkával), a királyok koronát viselnek.
+* **Győzelmi emote:** a párbaj végén a győztes **külső nézetből, 3 másodpercig** véletlenszerű, vicces emote-ot játszik el (abszolút mozi popcornnal, tánc, szuperhős, pörgetés, kakastánc). Mindenki véletlenszerű emote-ot kap.
+* **Király-gegek:** a Narancs király nagy hasú, és kolbászfegyvert használ; a Zöld király gumikacsát lő, és mindig az „abszolút mozi" emote-ot játssza.
+
 ## Párbaj szabályai
 * **Mikor indul?** Ütésnél (pl. gyalog ütné a gyalogot) és sakkadásnál (pl. a királynő sakkot ad a királynak). Ez a bot lépéseire is igaz.
 * **Támadó győz:** a lépés érvényes (az ütés megtörténik / a sakk megmarad).
