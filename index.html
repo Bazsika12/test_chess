@@ -2,7 +2,7 @@
 <html lang="hu">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>FPS Sakk – Parlament tér</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%230B1120'/%3E%3Ctext x='50' y='72' text-anchor='middle' font-size='68' fill='%23F28C28'%3E%E2%99%9E%3C/text%3E%3C/svg%3E" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -17,7 +17,7 @@
     }
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none;
         font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
-    html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: #F8FAFC; overscroll-behavior: none;
+    html, body { width: 100%; height: 100%; height: 100vh; height: 100dvh; overflow: hidden; background: var(--bg); color: #F8FAFC; overscroll-behavior: none;
       touch-action: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
     .overlay { touch-action: pan-y; }
     #touch-controls, #touch-controls * { touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -113,11 +113,11 @@
     #banner .s { font-size: clamp(14px, 2.4vw, 20px); margin-top: 8px; color: #E2E8F0; text-shadow: 0 2px 12px rgba(0,0,0,.9); }
 
     /* Érintős vezérlés */
-    #touch-controls { position: fixed; inset: 0; z-index: 15; pointer-events: none; }
-    #joystick-zone { position: absolute; bottom: 70px; left: 22px; width: 116px; height: 116px; border-radius: 50%;
+    #touch-controls { position: fixed; top: 0; left: 0; width: 100%; height: 100vh; height: 100dvh; z-index: 15; pointer-events: none; }
+    #joystick-zone { position: absolute; bottom: calc(24px + env(safe-area-inset-bottom, 20px)); left: 22px; z-index: 25; width: 116px; height: 116px; border-radius: 50%;
       background: rgba(255,255,255,.08); border: 2px solid rgba(255,255,255,.25); pointer-events: auto; touch-action: none; }
     #joystick-knob { position: absolute; top: 50%; left: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(250,204,21,.85); }
-    .t-btns { position: absolute; bottom: 70px; right: 22px; display: flex; flex-direction: column; gap: 10px; pointer-events: auto; }
+    .t-btns { position: absolute; bottom: calc(24px + env(safe-area-inset-bottom, 20px)); right: 22px; z-index: 25; display: flex; flex-direction: column; gap: 10px; pointer-events: auto; }
     .t-btn { padding: 16px 18px; border-radius: 12px; border: 1px solid rgba(255,255,255,.3); background: rgba(15,23,42,.88); color: #fff; font-weight: 800; font-size: 13px; touch-action: none; }
 
     @media (max-width: 760px) {
@@ -125,7 +125,7 @@
       .card { padding: 16px; }
       /* Mobil sakk HUD: felül az állapotsáv teljes szélességben, alatta egymás mellett a két veszteség-panel – semmi sem fedi egymást */
       #legend { display: none; }
-      #duel-hint { white-space: normal; width: calc(100vw - 24px); text-align: center; font-size: 11px; bottom: 8px; }
+      #duel-hint { white-space: normal; width: calc(100vw - 24px); text-align: center; font-size: 11px; bottom: calc(24px + 116px + 8px + env(safe-area-inset-bottom, 20px)); }
       #lock-hint { white-space: normal; width: calc(100vw - 40px); text-align: center; }
       #turn-box { min-width: 0; width: auto; left: 12px; right: 12px; transform: none; top: 8px; padding: 8px 12px; }
       #turn-label { font-size: 15px; } #last-move { font-size: 13px; } #status-msg { font-size: 12px; }
@@ -162,7 +162,7 @@
         <b>Szabályok:</b> a játék normál sakk (sáncolás, en passant, matt, patt). Lépéshez kattints a bábura, majd a célmezőre.<br>
         <b>⚔ Párbaj indul</b>, ha egy lépés <b>ütés</b> (pl. gyalog ütné a gyalogot), vagy a lépés <b>sakkot ad</b> (pl. a királynő sakkot ad a királynak). A támadó és a védő bábu egy lövöldözős arénában csap össze – te mindig a saját bábuddal harcolsz a bot ellen.<br>
         <b>Ha a támadó győz:</b> a lépés érvényes (az ütés megtörténik, a sakk megmarad). <b>Ha a védő győz:</b> ütésnél a támadó bábu kiesik, sakknál a lépés visszavonódik. A király támadóként sosem esik ki, csak a lépése vonódik vissza.<br>
-        <b>Párbaj-irányítás:</b> W A S D mozgás • egér célzás • bal gomb lövés • Shift futás • Space ugrás • fejlövés dupla sebzés. Érintőképernyőn: bal joystick = mozgás, a képernyő megérintése = lövés, az ujj húzásával célozhatsz (több ujjal egyszerre is).<br>
+        <b>Párbaj-irányítás:</b> W A S D mozgás • egér célzás • bal gomb vagy F lövés • Shift futás • Space ugrás • nyílgombok / Smart TV távirányító (Enter/OK lövés) / kontroller (R2 vagy A lövés, B vagy X ugrás) Auto-Aimmel • fejlövés dupla sebzés. Érintőképernyőn: bal joystick = mozgás, a kijelző húzása = célzás, a 🔥 LÖVÉS gomb = lövés (több ujjal egyszerre is).<br>
         <b>Kamera:</b> jobb gomb vagy húzás = forgatás • görgő = nagyítás • R = kamera visszaállítása.
       </div>
     </div>
@@ -199,7 +199,7 @@
     <div id="crosshair"></div>
     <div id="hitmarker"></div>
     <div id="lock-hint" class="hidden">Kattints a képernyőre az egér-célzáshoz (vagy húzd az egeret)</div>
-    <div id="duel-hint">WASD mozgás • egér célzás • bal gomb vagy érintés: lövés • Shift futás • Space ugrás</div>
+    <div id="duel-hint">WASD mozgás • egér célzás • bal gomb / F: lövés • Space: ugrás</div>
   </div>
 
   <div id="banner" class="hidden"><div class="t" id="banner-t"></div><div class="s" id="banner-s"></div></div>
@@ -502,18 +502,28 @@
         if (diff === 'EASY' && Math.random() < 0.35) return moves[Math.floor(Math.random() * moves.length)];
         const depth = diff === 'HARD' ? 3 : (diff === 'NORMAL' ? 2 : 1);
         const ord = orderMoves(s, moves);
-        let best = -Infinity, bestMove = ord[0];
+        // A közel egyenértékű (tol-on belüli) lépések között súlyozott véletlennel választ, így nem nyit mindig ugyanazzal.
+        // Mattpontszámnál (|pont| >= 50000) nincs véletlen. A margin-ablak miatt a tol-on belüli pontszámok pontosak.
+        const tol = diff === 'HARD' ? 14 : (diff === 'NORMAL' ? 30 : 60);
+        const scored = [];
         let alpha = -Infinity;
         for (let i = 0; i < ord.length; i++) {
-          // A "margin" ablakkal a közel egyenértékű lépések pontosan kiértékelődnek, így a kis véletlen zaj nem torzít;
-          // mattpontszámhoz nem adunk zajt.
-          const margin = 6;
-          let sc = -negamax(makeMove(s, ord[i]), depth - 1, -Infinity, -(alpha - margin));
-          if (Math.abs(sc) < 50000) sc += Math.random() * margin;
-          if (sc > best) { best = sc; bestMove = ord[i]; }
+          const sc = -negamax(makeMove(s, ord[i]), depth - 1, -Infinity, -(alpha - tol));
+          scored.push({ m: ord[i], sc });
           if (sc > alpha) alpha = sc;
         }
-        return bestMove;
+        const best = alpha;
+        if (Math.abs(best) >= 50000) {
+          let bm = scored[0];
+          for (const x of scored) if (x.sc > bm.sc) bm = x;
+          return bm.m;
+        }
+        const cand = scored.filter(x => x.sc >= best - tol);
+        let tot = 0;
+        const ws = cand.map(x => { const w = Math.exp(-(best - x.sc) / (tol / 2.5)); tot += w; return w; });
+        let r = Math.random() * tot;
+        for (let i = 0; i < cand.length; i++) { r -= ws[i]; if (r <= 0) return cand[i].m; }
+        return cand[cand.length - 1].m;
       }
       // ===== ENGINE END =====
 
@@ -1209,6 +1219,10 @@
         jump: () => tone('sine', 220, 520, 0.14, 0.12),
         tick: () => tone('sine', 660, 660, 0.1, 0.1),
         win: () => { [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, 0.22, 0.14, i * 0.12)); },
+        shatter: () => {
+          noise(0.22, 0.26, 1500); noise(0.12, 0.2, 4200, 0.03); tone('triangle', 180, 60, 0.25, 0.12);
+          for (let i = 0; i < 5; i++) tone('square', 900 + Math.random() * 1400, 300 + Math.random() * 300, 0.06, 0.07, 0.02 + i * 0.045 + Math.random() * 0.02);   // reccsenés
+        },
         lose: () => { [392, 330, 262, 196].forEach((f, i) => tone('triangle', f, f * 0.96, 0.28, 0.14, i * 0.16)); }
       };
 
@@ -1224,6 +1238,82 @@
           if (u >= 1) { tweens.splice(i, 1); if (tw.done) tw.done(); }
         }
       }
+      // ===== EFFEKTEK: szikrák, bábu-szilánkok =====
+      const fx = [];
+      const sparkMats = [0xffd24a, 0xff7a1a, 0xffffff].map(c => new THREE.MeshBasicMaterial({ color: c }));
+      function spawnSparks(pt, head) {
+        const n = 8 + Math.floor(Math.random() * 5);                       // 8–12 izzó szikra
+        const geo = G('spark', () => new THREE.BoxGeometry(0.08, 0.08, 0.08));
+        for (let i = 0; i < n; i++) {
+          const m = new THREE.Mesh(geo, sparkMats[head ? (i % 3 === 0 ? 2 : 0) : Math.floor(Math.random() * 3)]);
+          m.position.set(pt.x, pt.y, pt.z);
+          const a = Math.random() * Math.PI * 2, sp = 2 + Math.random() * 4.5;
+          scene.add(m);
+          fx.push({ kind: 'spark', mesh: m, vx: Math.cos(a) * sp, vy: 1.5 + Math.random() * 4, vz: Math.sin(a) * sp, t: 0, life: 0.35 + Math.random() * 0.25 });
+        }
+      }
+      // A vesztes bábu 12–16 szilánkra törik a saját csapatszínében
+      function shatterPiece(mesh) {
+        if (!mesh) return;
+        const side = mesh.userData.side === undefined ? 0 : mesh.userData.side;
+        const H = (PIECE_TOPS[mesh.userData.type] || 2.5);
+        const px = mesh.position.x, pz = mesh.position.z;
+        scene.remove(mesh);
+        const n = 12 + Math.floor(Math.random() * 5);
+        const geos = [G('shT', () => new THREE.TetrahedronGeometry(1)), G('shD', () => new THREE.DodecahedronGeometry(1)), G('shB', () => new THREE.BoxGeometry(1, 1, 1))];
+        for (let i = 0; i < n; i++) {
+          const m = new THREE.Mesh(geos[i % 3], pieceMats[side]);
+          const sz = 0.15 + Math.random() * 0.25;
+          m.scale.set(sz * (0.6 + Math.random() * 0.8), sz * (0.6 + Math.random() * 0.8), sz * (0.6 + Math.random() * 0.8));
+          const a = Math.random() * Math.PI * 2, r = Math.random() * 0.45;
+          m.position.set(px + Math.cos(a) * r, BOARD_TOP + 0.2 + Math.random() * H, pz + Math.sin(a) * r);
+          m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+          m.castShadow = true;
+          scene.add(m);
+          const sp = 1.5 + Math.random() * 3;
+          fx.push({ kind: 'shard', mesh: m, sz, vx: Math.cos(a) * sp, vy: 2.5 + Math.random() * 4.5, vz: Math.sin(a) * sp,
+            wx: (Math.random() - 0.5) * 20, wy: (Math.random() - 0.5) * 20, wz: (Math.random() - 0.5) * 20, bounces: 0, t: 0, life: 1.3 });
+        }
+        SND.shatter();
+      }
+      function updateFx(dt) {
+        for (let i = fx.length - 1; i >= 0; i--) {
+          const p = fx[i], m = p.mesh;
+          p.t += dt;
+          p.vy -= (p.kind === 'spark' ? 14 : 18) * dt;
+          m.position.x += p.vx * dt; m.position.y += p.vy * dt; m.position.z += p.vz * dt;
+          if (p.kind === 'shard') {
+            m.rotation.x += p.wx * dt; m.rotation.y += p.wy * dt; m.rotation.z += p.wz * dt;
+            const floor = BOARD_TOP + p.sz * 0.5;
+            if (m.position.y < floor && p.vy < 0) {                       // egyet pattan a táblán
+              m.position.y = floor;
+              if (p.bounces === 0) { p.vy = -p.vy * 0.45; p.vx *= 0.6; p.vz *= 0.6; p.wx *= 0.6; p.wy *= 0.6; p.wz *= 0.6; }
+              else { p.vy = 0; p.vx *= 0.3; p.vz *= 0.3; p.wx *= 0.3; p.wy *= 0.3; p.wz *= 0.3; }
+              p.bounces++;
+            }
+            const f = p.t < 0.7 ? 1 : Math.max(0.001, 1 - (p.t - 0.7) / (p.life - 0.7));   // zsugorodva eltűnik
+            if (f < 1) { const k = f; m.scale.set(m.scale.x * k / (p.lastF || 1), m.scale.y * k / (p.lastF || 1), m.scale.z * k / (p.lastF || 1)); p.lastF = k; }
+          } else {
+            const f = Math.max(0.001, 1 - p.t / p.life);
+            m.scale.setScalar(f);
+          }
+          if (p.t >= p.life) { scene.remove(m); fx.splice(i, 1); }
+        }
+      }
+      // Ellenfél modelljének rövid (~100 ms) felvillanása
+      function flashFighter(f, head) {
+        const root = f.mesh;
+        if (!root || !root.traverse) return;
+        const col = head ? 0xffffff : 0xff3b2e;
+        const mats = [];
+        root.traverse(o => { const mt = o.material; if (mt && mt.emissive && mats.indexOf(mt) < 0) mats.push(mt); });
+        mats.forEach(mt => {
+          if (mt._e0 === undefined) { mt._e0 = mt.emissive.getHex(); mt._i0 = mt.emissiveIntensity === undefined ? 1 : mt.emissiveIntensity; }
+          mt.emissive.setHex(col); mt.emissiveIntensity = 0.9;
+        });
+        addTween(0.1, () => {}, () => mats.forEach(mt => { mt.emissive.setHex(mt._e0); mt.emissiveIntensity = mt._i0; }));
+      }
+
       function fadeOutMesh(mesh) {
         addTween(0.5, u => { mesh.scale.setScalar(Math.max(0.001, 1 - u)); mesh.position.y = BOARD_TOP - u * 0.6; }, () => scene.remove(mesh));
       }
@@ -1382,7 +1472,7 @@
           game.state = { b, turn: 1 - mover, castle, ep: -1, half: s.half + 1 };
           game.captured[mover].push(atkType);
           game.ids[m.from] = -1;
-          if (meshAt[m.from]) { fadeOutMesh(meshAt[m.from]); meshAt[m.from] = null; }
+          if (meshAt[m.from]) { shatterPiece(meshAt[m.from]); meshAt[m.from] = null; }
           game.lastMove = null;
           setLastMove(m, 'fail');
           renderCaptured();
@@ -1418,7 +1508,7 @@
         addTween(0.55, u => {
           mesh.position.set(from.x + (to.x - from.x) * u, BOARD_TOP + Math.sin(u * Math.PI) * hop, from.z + (to.z - from.z) * u);
         }, () => {
-          if (capMesh) { if (Math.random() < 0.7) meshEmote(capMesh); fadeOutMesh(capMesh); }
+          if (capMesh) { if (Math.random() < 0.7) meshEmote(capMesh); shatterPiece(capMesh); }
           if (m.promo) { removePieceMesh(m.to); }
           game.state = ns;
           syncPieces(ns);
@@ -1481,15 +1571,17 @@
       // ===== PÁRBAJ =====
       const duel = {
         phase: '', t: 0, timeLeft: 0, info: null, player: null, bot: null, projectiles: [],
-        yaw: 0, pitch: 0, velY: 0, vel: new THREE.Vector3(), prev: new THREE.Vector3(), fire: false, lastCount: 0
+        yaw: 0, pitch: 0, velY: 0, vel: new THREE.Vector3(), prev: new THREE.Vector3(), fire: false, lastCount: 0, shakeT: 0, shakeAmp: 0
       };
       const keys = {};
       const touchMove = { x: 0, z: 0 };
       let locked = false;
-      const fireSrc = { mouse: false, btn: false };
-      const touchIds = new Map();      // pointerId -> {x, y}: minden, a vásznon lévő ujj lő és célzásra is használható
-      const syncFire = () => { duel.fire = fireSrc.mouse || fireSrc.btn || touchIds.size > 0; };
-      const clearFire = () => { fireSrc.mouse = false; fireSrc.btn = false; touchIds.clear(); duel.fire = false; };
+      // Lövés-források: egér (bal gomb), 🔥 gomb, billentyű (F / Enter / OK), kontroller. A vászon érintése NEM lő, csak céloz.
+      const fireSrc = { mouse: false, btn: false, key: false, pad: false };
+      const touchIds = new Map();      // pointerId -> {x, y}: a vásznon húzó ujjak (kizárólag célzás)
+      const syncFire = () => { duel.fire = fireSrc.mouse || fireSrc.btn || fireSrc.key || fireSrc.pad; };
+      const clearFire = () => { fireSrc.mouse = false; fireSrc.btn = false; fireSrc.key = false; fireSrc.pad = false; touchIds.clear(); duel.fire = false; };
+      let inputMode = 'mouse';         // 'mouse' | 'touch' | 'pad' (nyílgombok / távirányító / kontroller → Auto-Aim)
 
       // Taktikai impulzus-karabély: tok, cső + csőszájfék, kézvédő, tár, markolat, vállra támasz, irányzék, színes jelzősáv
       function makeRifle(hex) {
@@ -1607,7 +1699,7 @@
       // ===== EMOTE-RENDSZER: minden szereplőnek saját, 3 különböző emote-ja =====
       const EMOTE_KINDS = [
         { k: 'cinema', i: '🍿', a: 'wobble' }, { k: 'dance', i: '💃', a: 'hop' }, { k: 'hero', i: '🦸', a: 'pulse' },
-        { k: 'spin', i: '🌀', a: 'spin' }, { k: 'chicken', i: '🐔', a: 'shake' }
+        { k: 'spin', i: '🌀', a: 'spin' }, { k: 'rooster', i: '🐓', a: 'shake' }
       ];
       const GENERAL_LINES = [
         'Ez aztán a mozi!', 'Hozzatok popcornt!', 'Hűha!', 'Na ez fájt…', 'Én voltam a legjobb!', 'Tapsot kérek!', 'Ugye nem látta senki?',
@@ -1706,13 +1798,56 @@
       }
       let hintTimer = null;
       const IS_TOUCH = ('ontouchstart' in window) || (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0);
-      const HINT_DEFAULT = IS_TOUCH ? 'Bal joystick: mozgás • érintés: lövés • ujj húzása: célzás' : 'WASD mozgás • egér célzás • bal gomb vagy érintés: lövés • Shift futás • Space ugrás';
+      const HINT_DEFAULT = IS_TOUCH ? 'Bal joystick: mozgás • kijelző húzása: célzás • 🔥 gomb: lövés' : 'WASD mozgás • egér célzás • bal gomb / F: lövés • Space: ugrás • Nyilak, OK, kontroller: Auto-Aim';
       ui('duel-hint').textContent = HINT_DEFAULT;
       function setHint(text) {
         const h = ui('duel-hint');
         h.textContent = text;
         clearTimeout(hintTimer);
         hintTimer = setTimeout(() => { h.textContent = HINT_DEFAULT; }, 2200);
+      }
+
+      // ===== GYŐZELMI BESZÓLÁSOK ÉS ANIMÁCIÓK (karakterenként változatos, soha nem ismétlődik egymás után) =====
+      const VICTORY_KINDS = ['cinema', 'dance', 'hero', 'spin', 'rooster'];
+      const VICTORY_ICON = { cinema: '🍿', dance: '💃', hero: '🦸', spin: '🌀', rooster: '🐓' };
+      const VICTORY_GENERAL = [
+        'Ez a mérkőzés is megvan!', 'Tapsot kérek, kérem!', 'Ennyit a fenyegetésről!', 'Ezt még az unokáimnak is elmesélem!', 'Hol a trófea?',
+        'Könnyű volt, mint egy vasárnapi séta!', 'Nem is izzadtam meg!', 'Jöhet a következő!', 'Ez nem szerencse, ez tudás!', 'Ki kér még egy kört?',
+        'A közönség tombol!', 'Csókolom, a győztes vagyok!', 'Ezt filmre kellett volna venni!', 'Tessék, így kell ezt!', 'Ma jó napom van!',
+        'Rajtam nem fog az ellenfél!', 'Fogadjátok szeretettel a bajnokot!', 'Szép lövések voltak, de az enyém szebb!', 'Edzés nélkül nem megy – én edzettem!',
+        'Egy pohár vizet a győztesnek!', 'Ez aztán a párbaj volt!', 'Gyertek, ünnepeljünk!', 'A táblán is, a harcban is nyerek!', 'Nincs tovább, ez volt a vége!',
+        'Mondtam, hogy rám lehet számítani!', 'Hűha, ez nekem is jólesett!', 'Köszönöm, köszönöm, ne álljatok fel!', 'Na, ki mondta, hogy nem megy?',
+        'A Parlament előtt is megállom a helyem!', 'Egy kis tánc, egy kis győzelem!'
+      ];
+      const VICTORY_ROLE = {
+        1: ['Gyalog vagyok, de ma én vagyok a főnök!', 'Kis lépés, nagy győzelem!', 'A gyalogot se becsüld le!', 'Egy mezővel közelebb a királynőséghez!', 'Gyalogosan is célba érek!', 'Apró vagyok, de a lövésem nagy!', 'Gyalogok, egyesüljetek!', 'A sor végén találkozunk, királynő!'],
+        2: ['Patkó-csattogás, matt a bajnoknak!', 'Ez egy L-alakú győzelem volt!', 'Lóhalálában is győztem!', 'Kapaszkodjatok, nyargalok!', 'Ló vagyok, de nem hülye!', 'Zabot a győztesnek!', 'Átugrottam az akadályt, és ráadásul nyertem!', 'Nyihaha – ezt jól megcsináltam!'],
+        3: ['Átlósan is a célba találtam!', 'A futó sosem fárad el!', 'Ferde pálya, egyenes győzelem!', 'Futottam, lőttem, nyertem!', 'Püspöki áldás a győztesre!', 'Nem ér a ferdeség, én vagyok a legjobb!', 'Az átló az én otthonom!', 'Diagonál diadal!'],
+        4: ['Végállomás: győzelem!', 'Sínen vagyok, nem lehet megállítani!', 'Vigyázat, jön a gyors!', 'A bástya áll, mint a Gellért-hegy!', 'Jegyeket kérem, a győztesnek ingyen!', 'Csu-csu, mozdony a pályán!', 'Egyenesen a célig!', 'Késés nélkül érkeztem a győzelemhez!'],
+        5: ['A királynő mindig nyer!', 'Fejet hajtani, kérem!', 'Minden irányba tudok nyerni!', 'A legerősebb bábu vagyok, ugye?', 'Királynői lövés, királynői siker!', 'Meghajolni, alattvalók!', 'Egy kis elegancia a pályán!', 'Aki velem kezd, az veszít!'],
+        6: ['A király ma is megvédte a koronát!', 'Fenséges győzelem!', 'Éljen a király! – mondom magamnak!', 'Trónom megingathatatlan!', 'Királyi lövés, királyi kedv!', 'A korona rám van szabva!', 'Vigyázzatok a királyra, mert visszalő!', 'Hódoljatok a bajnoknak!']
+      };
+      const victoryQuoteCache = {}, lastAnim = {}, lastQuote = {};
+      function victoryQuotesOf(id) {
+        if (victoryQuoteCache[id]) return victoryQuoteCache[id];
+        const rnd = mulberry((id + 3) * 7919 + 13);
+        const shuf = arr => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
+        const role = id >= 0 ? VICTORY_ROLE[roleOfId(id)] : [];
+        let set = shuf(role).slice(0, 2).concat(shuf(VICTORY_GENERAL).slice(0, 3));       // karakterenként 5 saját beszólás
+        if (id === 20) set[0] = 'Abszolút mozi!';
+        return (victoryQuoteCache[id] = set);
+      }
+      // Véletlenszerű választás: az utoljára használt animáció és szöveg (karakterenként) soha nem ismétlődik egymás után
+      function pickVictory(id) {
+        let kinds = VICTORY_KINDS.filter(k => k !== lastAnim[id]);
+        if (id === 20 && lastAnim[id] !== 'cinema' && Math.random() < 0.5) kinds = ['cinema'];   // a Tisza Párt királyának védjegye
+        const k = kinds[Math.floor(Math.random() * kinds.length)];
+        let quotes = victoryQuotesOf(id).filter(q => q !== lastQuote[id]);
+        if (id === 20 && k === 'cinema' && lastQuote[id] !== 'Abszolút mozi!') quotes = ['Abszolút mozi!'];
+        const q = quotes[Math.floor(Math.random() * quotes.length)];
+        lastAnim[id] = k; lastQuote[id] = q;
+        const ic = VICTORY_ICON[k];
+        return { k, q, t: `${ic} ${q} ${ic}` };
       }
 
       // ===== GYŐZELMI EMOTE (külső nézetből, 3 mp) =====
@@ -1728,9 +1863,8 @@
           duel.playerMesh = mesh;
           if (duel.bot.mesh) duel.bot.mesh.visible = false;
         } else mesh = duel.bot.mesh;
-        // A győztes a saját 3 emote-jából választ véletlenszerűen (a Tisza Párt királya mindig az abszolút mozit).
-        const mySet = emotesOf(w.charId);
-        const def = w.charId === 20 ? mySet[0] : mySet[Math.floor(Math.random() * mySet.length)];
+        // Győzelmi animáció + beszólás: karakterenként változatos, egymás után nem ismétlődik
+        const def = pickVictory(w.charId);
         const P = mesh.userData.parts;
         P.gun.visible = false; P.popcorn.visible = def.k === 'cinema'; P.cape.visible = def.k === 'hero';
         mesh.userData.hpBar.visible = false;
@@ -1850,9 +1984,11 @@
         scene.add(bot.mesh);
         bot.pos = bot.mesh.position;
         bot.strafeDir = 1; bot.strafeT = 1; bot.reactT = 0.6;
+        bot.kx = 0; bot.kz = 0; bot.velY = 0; bot.jumpT = 1.5 + Math.random() * 1.5; bot.peekT = 0; bot.coverT = 0; bot.stuckT = 0; bot.zigT = Math.random() * 6;
         const d = { EASY: [0.09, 0.7, 0.7, 0.1, 0.75], NORMAL: [0.05, 0.4, 0.9, 0.35, 0.9], HARD: [0.025, 0.2, 1.05, 0.6, 1.0] }[game.diff];
         bot.err = d[0]; bot.react = d[1]; bot.dmgMul = d[2]; bot.lead = d[3]; bot.rate = d[4];
         camera.position.set(ARENA.x, EYE_HEIGHT, ARENA.z + 12);
+        duel.shakeT = 0; camera.rotation.z = 0;
         duel.yaw = 0; duel.pitch = 0; duel.velY = 0; duel.vel.set(0, 0, 0); duel.prev.copy(camera.position);
         duel.projectiles.forEach(p => scene.remove(p.mesh));
         duel.projectiles.length = 0;
@@ -1872,7 +2008,11 @@
         ui('fr-hp').style.background = bot.side === 0 ? 'linear-gradient(90deg,#D95500,#FF6900)' : 'linear-gradient(90deg,#1B8F58,#23B472)';
         ui('fl-hp').style.width = '100%'; ui('fr-hp').style.width = '100%';
         ui('duel-timer').textContent = DUEL_TIME;
-        if (touchDevice) ui('touch-controls').classList.remove('hidden');
+        if (touchDevice) {                                  // érintős eszközön a 🔥 gomb és a joystick mindig látszik
+          const tc = ui('touch-controls');
+          tc.classList.remove('hidden'); tc.style.display = 'block';
+          ui('t-fire').style.display = 'block'; ui('t-fire').style.visibility = 'visible';
+        }
         setBanner('⚔ HARC!', fighterNames(info), '#FACC15');
         lockPointer();
       }
@@ -1933,11 +2073,12 @@
         addTween(0.7, u => { sp.position.y = 3.2 + u * 1.3; mat.opacity = u > 0.55 ? (1 - u) / 0.45 : 1; }, () => { parent.remove(sp); tex.dispose(); mat.dispose(); });
       }
 
-      function hitFighter(f, dmg, head) {
+      function hitFighter(f, dmg, head, pt) {
         const real = dmg * (head ? 1.6 : 1);
         f.hp = Math.max(0, f.hp - real);
         if (f.human) {
           SND.hurt();
+          duel.shakeT = 0.28; duel.shakeAmp = 0.03 + Math.min(0.035, real * 0.0009);   // feszes kamerarázkódás
           ui('hurt-flash').style.opacity = '1';
           setTimeout(() => { ui('hurt-flash').style.opacity = '0'; }, 160);
           ui('fl-hp').style.width = (f.hp / f.maxHp * 100) + '%';
@@ -1946,6 +2087,9 @@
           if (head) SND.headshot(); else SND.hit();
           showHitmarker(head);
           showDamage(f, Math.round(real), head);
+          if (pt) spawnSparks(pt, head);
+          flashFighter(f, head);
+          { const kx = f.pos.x - camera.position.x, kz = f.pos.z - camera.position.z, kl = Math.hypot(kx, kz) || 1; f.kx = kx / kl * 5; f.kz = kz / kl * 5; }   // rövid hátralökés
           ui('fr-hp').style.width = (f.hp / f.maxHp * 100) + '%';
           setHpBar(f.mesh, f.hp / f.maxHp);
           if (f.hp > 0 && Math.random() < 0.3 && f.charId >= 0) showBubble(f.mesh, randomEmote(f.charId).t, { x: 0, y: 3.95, z: 0 }, 1.8);
@@ -1966,22 +2110,63 @@
         spawnProjectile(o, dir, p.side, 'player', p.st.dmg);
       }
 
+      // Fedezék keresése: a legközelebbi magas akadály mögötti pont, amely takarja a játékost
+      function findCover(pos, pl) {
+        let best = null, bd = Infinity;
+        for (let i = 0; i < arenaObstacles.length; i++) {
+          const o = arenaObstacles[i];
+          if (o.top < 1.6) continue;
+          let ax = o.x - pl.x, az = o.z - pl.z; const al = Math.hypot(ax, az) || 1; ax /= al; az /= al;
+          const exit = Math.min(Math.abs(ax) > 1e-6 ? o.hx / Math.abs(ax) : Infinity, Math.abs(az) > 1e-6 ? o.hz / Math.abs(az) : Infinity) + 1.1;
+          const p = { x: clamp(o.x + ax * exit, ARENA.x - ARENA.half + 1, ARENA.x + ARENA.half - 1), z: clamp(o.z + az * exit, ARENA.z - ARENA.half + 1, ARENA.z + ARENA.half - 1) };
+          if (hasLOS(p, pl)) continue;
+          const d = Math.hypot(p.x - pos.x, p.z - pos.z);
+          if (d < bd) { bd = d; best = p; }
+        }
+        return best;
+      }
+
       function updateBot(dt) {
         const b = duel.bot, pl = camera.position;
         const dx = pl.x - b.pos.x, dz = pl.z - b.pos.z, dist = Math.max(0.01, Math.hypot(dx, dz));
         b.mesh.rotation.y = Math.atan2(dx, dz);
-        b.strafeT -= dt;
-        if (b.strafeT <= 0) { b.strafeDir = Math.random() < 0.5 ? -1 : 1; b.strafeT = 0.7 + Math.random() * 1.3; }
         const nx = dx / dist, nz = dz / dist;
-        const fwd = dist > 15 ? 1 : (dist < 8 ? -1 : 0);
-        let mx = nx * fwd + (-nz) * b.strafeDir * 0.85, mz = nz * fwd + nx * b.strafeDir * 0.85;
-        const ml = Math.hypot(mx, mz) || 1;
-        b.pos.x += mx / ml * b.st.speed * 0.9 * dt;
-        b.pos.z += mz / ml * b.st.speed * 0.9 * dt;
-        resolveCircle(b.pos, 0.5, 0);
+        b.strafeT -= dt; b.jumpT -= dt; b.peekT -= dt; b.zigT += dt;
+        if (b.strafeT <= 0) { b.strafeDir = Math.random() < 0.5 ? -1 : 1; b.strafeT = 0.35 + Math.random() * 0.9; }   // rövid, gyakran váltó oldalazás
+        const grounded = b.pos.y <= 0.001;
+        const jump = () => { if (b.pos.y <= 0.001) b.velY = 6.8; };
+        // 35% HP alatt fedezék mögé húzódik, majd időnként kikukucskál
+        let mx, mz, speedMul = 0.9;
+        const cover = (b.hp / b.maxHp < 0.35 && b.peekT <= 0) ? findCover(b.pos, pl) : null;
+        if (cover) {
+          const tx = cover.x - b.pos.x, tz = cover.z - b.pos.z, td = Math.hypot(tx, tz);
+          if (td > 0.8) { mx = tx / td; mz = tz / td; speedMul = 1.2; b.coverT = 0; }
+          else { mx = 0; mz = 0; b.coverT += dt; if (b.coverT > 1.8) { b.coverT = 0; b.peekT = 1.0; } }
+        } else {
+          const fwd = dist > 15 ? 1 : (dist < 8 ? -1 : 0);
+          const zig = b.strafeDir * 0.85 + Math.sin(b.zigT * 3.1) * 0.35;                                    // cikkcakk
+          mx = nx * fwd + (-nz) * zig; mz = nz * fwd + nx * zig;
+        }
+        // időnkénti ugrás
+        if (b.jumpT <= 0) { b.jumpT = 1.8 + Math.random() * 2.6; if (dist < 28) jump(); }
+        b.velY -= 22 * dt;
+        b.pos.y = Math.max(0, b.pos.y + b.velY * dt);
+        if (b.pos.y === 0 && b.velY < 0) b.velY = 0;
+        const ml = Math.hypot(mx, mz), step = ml > 0.01 ? b.st.speed * speedMul * dt : 0;
+        const bx = b.pos.x, bz = b.pos.z;
+        if (ml > 0.01) { b.pos.x += mx / ml * step; b.pos.z += mz / ml * step; }
+        if (b.kx || b.kz) { b.pos.x += b.kx * dt; b.pos.z += b.kz * dt; const dc = Math.exp(-14 * dt); b.kx *= dc; b.kz *= dc; if (Math.abs(b.kx) + Math.abs(b.kz) < 0.05) { b.kx = 0; b.kz = 0; } }
+        resolveCircle(b.pos, 0.5, b.pos.y);
+        // beakadás-észlelés: ha az akadály megállítja, irányt vált (és gyakran átugorja)
+        const moved = Math.hypot(b.pos.x - bx, b.pos.z - bz);
+        if (step > 0 && moved < step * 0.4) b.stuckT += dt; else b.stuckT = Math.max(0, b.stuckT - dt);
+        if (b.stuckT > 0.2) {
+          b.strafeDir = -b.strafeDir; b.strafeT = 0.5 + Math.random() * 0.7; b.stuckT = 0;
+          if (grounded && Math.random() < 0.6) jump();
+        }
         b.fireCd -= dt; b.reactT -= dt;
         if (b.reactT <= 0 && b.fireCd <= 0 && dist < 40 && hasLOS(b.pos, pl)) {
-          const origin = new THREE.Vector3(b.pos.x, 1.45, b.pos.z);
+          const origin = new THREE.Vector3(b.pos.x, 1.45 + b.pos.y, b.pos.z);
           const ft = dist / 62;
           const target = new THREE.Vector3(pl.x + duel.vel.x * ft * b.lead, pl.y - 0.35, pl.z + duel.vel.z * ft * b.lead);
           const dir = target.sub(origin).normalize();
@@ -2017,30 +2202,103 @@
               const feet = camera.position.y - EYE_HEIGHT;
               if (Math.hypot(pp.x - camera.position.x, pp.z - camera.position.z) < 0.55 && pp.y > feet && pp.y < feet + 1.9) {
                 hit = true;
-                hitFighter(p0, p.dmg, pp.y > feet + 1.5);
+                hitFighter(p0, p.dmg, pp.y > feet + 1.5, pp.clone());
               }
-            } else if (Math.hypot(pp.x - b0.pos.x, pp.z - b0.pos.z) < 0.6 && pp.y > 0 && pp.y < 1.95) {
+            } else if (Math.hypot(pp.x - b0.pos.x, pp.z - b0.pos.z) < 0.6 && pp.y > b0.pos.y && pp.y < b0.pos.y + 1.95) {
               hit = true;
-              hitFighter(b0, p.dmg, pp.y > 1.55);
+              hitFighter(b0, p.dmg, pp.y > b0.pos.y + 1.55, pp.clone());
             }
           }
           if (hit || p.life <= 0) { scene.remove(p.mesh); duel.projectiles.splice(i, 1); }
         }
       }
 
+      // ===== KONTROLLER (Gamepad API) =====
+      let padJumpPrev = false;
+      function pollGamepad() {
+        let gp = null;
+        try {
+          const gps = (typeof navigator !== 'undefined' && navigator.getGamepads) ? navigator.getGamepads() : null;
+          if (gps) for (let i = 0; i < gps.length; i++) if (gps[i] && gps[i].connected) { gp = gps[i]; break; }
+        } catch (err) { gp = null; }
+        if (!gp) { if (fireSrc.pad) { fireSrc.pad = false; syncFire(); } return null; }
+        const dz = v => (Math.abs(v || 0) < 0.2 ? 0 : v);
+        const ax = gp.axes || [];
+        const bt = i => !!(gp.buttons && gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.5));
+        const r = { mx: dz(ax[0]), mz: dz(ax[1]), ax: dz(ax[2]), ay: dz(ax[3]), fire: bt(7) || bt(0), jump: bt(1) || bt(2) };   // R2/RT/A = lövés, B/X = ugrás
+        r.active = !!(r.mx || r.mz || r.ax || r.ay || r.fire || r.jump);
+        if (fireSrc.pad !== r.fire) { fireSrc.pad = r.fire; syncFire(); }
+        return r;
+      }
+
+      // ===== LÁGY AUTO-AIM (csak nyílgombok / távirányító / kontroller esetén) =====
+      const AIM_CONE = 30 * Math.PI / 180;
+      function lineClear(ax, ay, az, bx, by, bz) {
+        const dx = bx - ax, dz = bz - az;
+        for (let i = 0; i < arenaObstacles.length; i++) {
+          const o = arenaObstacles[i];
+          let t0 = 0, t1 = 1;
+          for (const [s, d, lo, hi] of [[ax, dx, o.x - o.hx, o.x + o.hx], [az, dz, o.z - o.hz, o.z + o.hz]]) {
+            if (Math.abs(d) < 1e-9) { if (s < lo || s > hi) { t0 = 2; break; } continue; }
+            let u0 = (lo - s) / d, u1 = (hi - s) / d;
+            if (u0 > u1) { const tmp = u0; u0 = u1; u1 = tmp; }
+            t0 = Math.max(t0, u0); t1 = Math.min(t1, u1);
+            if (t0 > t1) break;
+          }
+          if (t0 <= t1 && t0 >= 0 && t0 <= 1 && (ay + (by - ay) * t0) < o.top) return false;   // takarás
+        }
+        return true;
+      }
+      function applyAutoAim(dt, manual) {
+        const b = duel.bot;
+        if (!b || !b.mesh || b.hp <= 0) return;
+        const c = camera.position;
+        const tx = b.pos.x, ty = 1.25 + b.pos.y, tz = b.pos.z;
+        const dx = tx - c.x, dy = ty - c.y, dz = tz - c.z, hd = Math.hypot(dx, dz);
+        if (hd < 0.5) return;
+        const wantYaw = Math.atan2(-dx, -dz), wantPitch = Math.atan2(dy, hd);
+        let dyaw = wantYaw - duel.yaw; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
+        const dpit = wantPitch - duel.pitch;
+        if (Math.hypot(dyaw, dpit) > AIM_CONE) return;             // a ±30°-os kúpon kívül nincs rásegítés
+        if (!lineClear(c.x, c.y, c.z, tx, ty, tz)) return;         // takarás mögött nincs rásegítés
+        const k = manual > 0 ? 2.0 : 5.0;                          // aktív kézi célzásnál gyengébb a húzás
+        const f = 1 - Math.exp(-k * dt);
+        duel.yaw += dyaw * f;
+        duel.pitch = clamp(duel.pitch + dpit * f, -1.25, 1.25);
+      }
+
       function updatePlayer(dt, canMove) {
         const p = duel.player;
+        const gp = pollGamepad();
+        if (gp && gp.active) inputMode = 'pad';
+        if (canMove) {
+          let manual = 0;
+          if (gp) { duel.yaw -= gp.ax * 2.6 * dt; duel.pitch = clamp(duel.pitch - gp.ay * 2.0 * dt, -1.25, 1.25); manual += Math.abs(gp.ax) + Math.abs(gp.ay); }
+          if (keys.ArrowLeft) { duel.yaw += 2.4 * dt; manual++; }
+          if (keys.ArrowRight) { duel.yaw -= 2.4 * dt; manual++; }
+          if (gp) {
+            if (gp.jump && !padJumpPrev && camera.position.y <= EYE_HEIGHT + 0.01) { duel.velY = 7.6; SND.jump(); }
+            padJumpPrev = gp.jump;
+          }
+          if (inputMode === 'pad') applyAutoAim(dt, manual);
+        }
         camera.rotation.y = duel.yaw;
         camera.rotation.x = duel.pitch;
+        if (duel.shakeT > 0) {                                  // képernyőrázkódás: rövid, gyorsan lecsengő
+          const k = duel.shakeT / 0.28, j = duel.shakeAmp * k;
+          camera.rotation.x += (Math.random() - 0.5) * 2 * j; camera.rotation.y += (Math.random() - 0.5) * 2 * j; camera.rotation.z = (Math.random() - 0.5) * 3 * j;
+          duel.shakeT -= dt;
+        } else camera.rotation.z = 0;
         p.fireCd -= dt;
         weaponGroup.position.z += (-0.52 - weaponGroup.position.z) * Math.min(1, dt * 14);
         if (!canMove) return;
         let f = 0, st = 0;
         if (keys.KeyW || keys.ArrowUp) f += 1;
         if (keys.KeyS || keys.ArrowDown) f -= 1;
-        if (keys.KeyD || keys.ArrowRight) st += 1;
-        if (keys.KeyA || keys.ArrowLeft) st -= 1;
+        if (keys.KeyD) st += 1;
+        if (keys.KeyA) st -= 1;
         f += -touchMove.z; st += touchMove.x;
+        if (gp) { f += -gp.mz; st += gp.mx; }
         const fv = new THREE.Vector3(-Math.sin(duel.yaw), 0, -Math.cos(duel.yaw));
         const rv = new THREE.Vector3(Math.cos(duel.yaw), 0, -Math.sin(duel.yaw));
         const mv = new THREE.Vector3().addScaledVector(fv, f).addScaledVector(rv, st);
@@ -2112,7 +2370,10 @@
       // ===== KAMERA (sakk mód) =====
       function updateChessCamera() {
         const cp = Math.cos(orbit.pitch), sp = Math.sin(orbit.pitch), t = orbit.target;
-        camera.position.set(t.x + Math.sin(orbit.yaw) * cp * orbit.dist, t.y + sp * orbit.dist, t.z + Math.cos(orbit.yaw) * cp * orbit.dist);
+        // Álló (portré) képernyőn távolabbról nézzük, hogy a teljes 8×8-as tábla egyben látszódjon
+        const portraitScale = camera.aspect < 1 ? Math.min(2.35, 1.05 / Math.max(0.44, camera.aspect)) : 1;
+        const d = orbit.dist * portraitScale;
+        camera.position.set(t.x + Math.sin(orbit.yaw) * cp * d, t.y + sp * d, t.z + Math.cos(orbit.yaw) * cp * d);
         camera.lookAt(t);
       }
       function resetCamera() {
@@ -2153,11 +2414,11 @@
           ptr.id = e.pointerId; ptr.down = true; ptr.x = e.clientX; ptr.y = e.clientY; ptr.moved = 0; ptr.button = e.button;
         } else if (mode === 'DUEL') {
           if (e.pointerType === 'touch') {
-            // Minden új ujj azonnal lő, és a mozgatásával célozni is lehet; az ujjak egymástól függetlenek.
+            // A kijelző érintése/húzása CSAK céloz (kamera forgatás); lőni kizárólag a 🔥 gombbal lehet.
+            inputMode = 'touch';
             touchIds.set(e.pointerId, { x: e.clientX, y: e.clientY });
-            syncFire();
           } else if (e.button === 0) {
-            fireSrc.mouse = true; syncFire();
+            inputMode = 'mouse'; fireSrc.mouse = true; syncFire();
             if (!locked) { lockPointer(); ptr.down = true; ptr.x = e.clientX; ptr.y = e.clientY; }
           }
         }
@@ -2177,6 +2438,7 @@
               t.x = e.clientX; t.y = e.clientY;
             }
           } else if (locked) {
+            inputMode = 'mouse';
             duel.yaw -= e.movementX * 0.0024;
             duel.pitch = clamp(duel.pitch - e.movementY * 0.0024, -1.25, 1.25);
           } else if (ptr.down) {
@@ -2203,17 +2465,28 @@
         orbit.dist = clamp(orbit.dist + Math.sign(e.deltaY) * 2, 16, 48);
       }, { passive: true });
 
+      // Lövés: F, Enter, numpad Enter, Smart TV „OK/Select”; ugrás: Space, 0 (távirányító)
+      const isFireKey = e => e.code === 'KeyF' || e.code === 'Enter' || e.code === 'NumpadEnter' || e.key === 'OK' || e.key === 'Select';
+      const isPadStyleKey = e => e.code === 'Enter' || e.code === 'NumpadEnter' || e.key === 'OK' || e.key === 'Select' || (e.key && e.key.indexOf('Arrow') === 0);
+      const isJumpKey = e => e.code === 'Space' || e.code === 'Digit0' || e.code === 'Numpad0';
       window.addEventListener('keydown', e => {
         keys[e.code] = true;
-        if (e.code === 'Space' || e.key.indexOf('Arrow') === 0) { if (mode === 'DUEL') e.preventDefault(); }
+        if (mode === 'DUEL') {
+          if (isJumpKey(e) || isFireKey(e) || (e.key && e.key.indexOf('Arrow') === 0)) e.preventDefault();
+          if (isPadStyleKey(e)) inputMode = 'pad';
+          if (isFireKey(e)) { fireSrc.key = true; syncFire(); }
+        }
         if (mode === 'CHESS') {
           if (e.code === 'KeyR') resetCamera();
           if (e.code === 'Escape') clearSelection();
-        } else if (mode === 'DUEL' && e.code === 'Space' && duel.phase === 'FIGHT' && camera.position.y <= EYE_HEIGHT + 0.01) {
+        } else if (mode === 'DUEL' && isJumpKey(e) && duel.phase === 'FIGHT' && camera.position.y <= EYE_HEIGHT + 0.01) {
           duel.velY = 7.6; SND.jump();
         }
       });
-      window.addEventListener('keyup', e => { keys[e.code] = false; });
+      window.addEventListener('keyup', e => {
+        keys[e.code] = false;
+        if (isFireKey(e) && fireSrc.key) { fireSrc.key = false; syncFire(); }
+      });
       window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; clearFire(); });
 
       // Érintős joystick és gombok
@@ -2225,12 +2498,12 @@
         joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
         touchMove.x = dx / maxR; touchMove.z = dy / maxR;
       }
-      joyZone.addEventListener('touchstart', e => { e.preventDefault(); if (joyId === null) { joyId = e.changedTouches[0].identifier; joyUpdate(e.changedTouches[0]); } }, { passive: false });
+      joyZone.addEventListener('touchstart', e => { e.preventDefault(); inputMode = 'touch'; if (joyId === null) { joyId = e.changedTouches[0].identifier; joyUpdate(e.changedTouches[0]); } }, { passive: false });
       joyZone.addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === joyId) joyUpdate(t); }, { passive: false });
       const joyEnd = e => { for (const t of e.changedTouches) if (t.identifier === joyId) { joyId = null; joyKnob.style.transform = 'translate(0,0)'; touchMove.x = 0; touchMove.z = 0; } };
       joyZone.addEventListener('touchend', joyEnd);
       joyZone.addEventListener('touchcancel', joyEnd);
-      ui('t-fire').addEventListener('touchstart', e => { e.preventDefault(); fireSrc.btn = true; syncFire(); }, { passive: false });
+      ui('t-fire').addEventListener('touchstart', e => { e.preventDefault(); inputMode = 'touch'; fireSrc.btn = true; syncFire(); }, { passive: false });
       ui('t-fire').addEventListener('touchend', e => { e.preventDefault(); fireSrc.btn = false; syncFire(); }, { passive: false });
       ui('t-fire').addEventListener('touchcancel', () => { fireSrc.btn = false; syncFire(); });
       ui('t-jump').addEventListener('touchstart', e => {
@@ -2303,6 +2576,7 @@
         const dt = Math.min(0.05, (now - lastTime) / 1000);
         lastTime = now;
         updateTweens(dt);
+        updateFx(dt);
         if (mode === 'MENU') { orbit.yaw += dt * 0.07; updateChessCamera(); }
         else if (mode === 'CHESS') updateChessCamera();
         if (mode === 'CHESS' || mode === 'MENU') updateIdleEmotes(dt);
