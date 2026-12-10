@@ -58,6 +58,11 @@
     #turn-label { font-size: 16px; font-weight: 800; }
     #last-move { font-size: 13px; font-weight: 700; color: #FACC15; margin-top: 4px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
     #promo-screen { z-index: 60; }
+    #pause-screen { z-index: 70; align-items: center; background: rgba(2,6,23,.62); backdrop-filter: blur(4px); }
+    #pause-screen .card { max-width: 380px; text-align: center; }
+    #pause-screen h2 { font-size: 30px; letter-spacing: 3px; margin-bottom: 6px; }
+    #pause-screen p { color: #94A3B8; font-size: 13px; margin-bottom: 16px; }
+    #pause-screen .big-btn, #pause-screen .mini-btn { width: 100%; min-height: 48px; margin-top: 10px; }
     #promo-screen .card { max-width: 460px; text-align: center; }
     #promo-screen h2 { font-size: 20px; margin-bottom: 4px; }
     #promo-screen p { font-size: 13px; color: #94A3B8; margin-bottom: 14px; }
@@ -216,6 +221,15 @@
         <button class="promo-btn" id="promo-2" type="button"><span class="pg">♞</span>Huszár</button>
       </div>
       <button id="promo-cancel" type="button">Mégse (lépés visszavonása)</button>
+    </div>
+  </div>
+
+  <div id="pause-screen" class="overlay hidden">
+    <div class="card">
+      <h2>⏸ SZÜNET</h2>
+      <p>A játék áll. <b>P</b>: folytatás.</p>
+      <button class="big-btn" id="btn-resume" type="button">▶ Folytatás</button>
+      <button class="mini-btn" id="btn-pause-menu" type="button">⌂ Főmenü</button>
     </div>
   </div>
 
@@ -1134,6 +1148,7 @@
       const ui = id => document.getElementById(id);
       let mode = 'MENU'; // MENU, CHESS, DUEL
       const game = { ids: [], state: null, playerSide: 0, diff: 'NORMAL', phase: 'MENU', captured: [[], []], lastMove: null, selected: -1, moves: [], menuSide: 0 };
+      let gamePaused = false;           // szünet: amíg igaz, a főciklus nem léptet semmit
       const orbit = { yaw: 0, pitch: 0.92, dist: 30, target: new THREE.Vector3(0, 0, -4) };
       const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -1227,6 +1242,13 @@
       };
 
       // ===== TWEENEK =====
+      // Játékidőhöz kötött időzítő (a szünet alatt megáll, a setTimeout-tal ellentétben)
+      const laterQ = [];
+      function later(fn, ms) { const o = { t: ms / 1000, fn }; laterQ.push(o); return o; }
+      function cancelLater(o) { const i = laterQ.indexOf(o); if (i >= 0) laterQ.splice(i, 1); }
+      function updateLater(dt) {
+        for (let i = laterQ.length - 1; i >= 0; i--) { const o = laterQ[i]; o.t -= dt; if (o.t <= 0) { laterQ.splice(i, 1); o.fn(); } }
+      }
       const tweens = [];
       function addTween(dur, update, done) { tweens.push({ t: 0, dur, update, done }); }
       function updateTweens(dt) {
@@ -1546,7 +1568,7 @@
         if (s.half >= 100 || insufficientMaterial(s.b)) { endGame('DÖNTETLEN', 'Nincs elég anyag a mattoláshoz, vagy lejárt az 50 lépéses szabály.', -1); return; }
         if (chk) { SND.check(); if (Math.random() < 0.8) squareEmote(findKing(s.b, s.turn)); }
         if (s.turn === game.playerSide) { game.phase = 'IDLE'; updateStatus(msg); }
-        else { game.phase = 'BOT'; updateStatus(msg || 'A bot gondolkodik…'); setTimeout(botTurn, 700); }
+        else { game.phase = 'BOT'; updateStatus(msg || 'A bot gondolkodik…'); later(botTurn, 700); }
       }
 
       function botTurn() {
@@ -1608,7 +1630,7 @@
       function flashRifle(g) {
         if (!g || !g.userData.flash) return;
         g.userData.flash.visible = true;
-        setTimeout(() => { g.userData.flash.visible = false; }, 55);
+        later(() => { g.userData.flash.visible = false; }, 55);
       }
 
       const weaponGroup = new THREE.Group();
@@ -1803,8 +1825,8 @@
       function setHint(text) {
         const h = ui('duel-hint');
         h.textContent = text;
-        clearTimeout(hintTimer);
-        hintTimer = setTimeout(() => { h.textContent = HINT_DEFAULT; }, 2200);
+        cancelLater(hintTimer);
+        hintTimer = later(() => { h.textContent = HINT_DEFAULT; }, 2200);
       }
 
       // ===== GYŐZELMI BESZÓLÁSOK ÉS ANIMÁCIÓK (karakterenként változatos, soha nem ismétlődik egymás után) =====
@@ -2049,8 +2071,8 @@
         const hm = ui('hitmarker');
         hm.className = head ? 'head' : '';
         hm.style.opacity = '1';
-        clearTimeout(hmTimer);
-        hmTimer = setTimeout(() => { hm.style.opacity = '0'; }, head ? 190 : 120);
+        cancelLater(hmTimer);
+        hmTimer = later(() => { hm.style.opacity = '0'; }, head ? 190 : 120);
       }
       // gyorsan felfelé lebegő sebzésszám az ellenfél fölött
       function showDamage(f, amount, head) {
@@ -2080,7 +2102,7 @@
           SND.hurt();
           duel.shakeT = 0.28; duel.shakeAmp = 0.03 + Math.min(0.035, real * 0.0009);   // feszes kamerarázkódás
           ui('hurt-flash').style.opacity = '1';
-          setTimeout(() => { ui('hurt-flash').style.opacity = '0'; }, 160);
+          later(() => { ui('hurt-flash').style.opacity = '0'; }, 160);
           ui('fl-hp').style.width = (f.hp / f.maxHp * 100) + '%';
           if (f.hp > 0 && Math.random() < 0.25 && f.charId >= 0) setHint(`${(charOf(f.charId) || { n: '' }).n}: ${randomEmote(f.charId).t}`);
         } else {
@@ -2284,11 +2306,14 @@
         }
         camera.rotation.y = duel.yaw;
         camera.rotation.x = duel.pitch;
+        camera.rotation.z = 0;
         if (duel.shakeT > 0) {                                  // képernyőrázkódás: rövid, gyorsan lecsengő
-          const k = duel.shakeT / 0.28, j = duel.shakeAmp * k;
-          camera.rotation.x += (Math.random() - 0.5) * 2 * j; camera.rotation.y += (Math.random() - 0.5) * 2 * j; camera.rotation.z = (Math.random() - 0.5) * 3 * j;
           duel.shakeT -= dt;
-        } else camera.rotation.z = 0;
+          if (duel.shakeT > 0) {
+            const j = duel.shakeAmp * duel.shakeT / 0.28;
+            camera.rotation.x += (Math.random() - 0.5) * 2 * j; camera.rotation.y += (Math.random() - 0.5) * 2 * j; camera.rotation.z = (Math.random() - 0.5) * 3 * j;
+          }
+        }
         p.fireCd -= dt;
         weaponGroup.position.z += (-0.52 - weaponGroup.position.z) * Math.min(1, dt * 14);
         if (!canMove) return;
@@ -2388,7 +2413,10 @@
         try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {}
       }
       document.addEventListener('pointerlockchange', () => {
+        const wasLocked = locked;
         locked = document.pointerLockElement === canvas;
+        // ESC miatt megszűnt a pointer lock párbaj közben → szünet
+        if (wasLocked && !locked && mode === 'DUEL' && !gamePaused && (duel.phase === 'INTRO' || duel.phase === 'FIGHT')) pauseGame();
         ui('lock-hint').classList.toggle('hidden', locked || mode !== 'DUEL' || touchDevice);
       });
 
@@ -2409,6 +2437,7 @@
       }
 
       canvas.addEventListener('pointerdown', e => {
+        if (gamePaused) return;
         if (mode === 'CHESS') {
           if (ptr.id !== null) return;                       // sakk módban csak az első ujj/egér számít
           ptr.id = e.pointerId; ptr.down = true; ptr.x = e.clientX; ptr.y = e.clientY; ptr.moved = 0; ptr.button = e.button;
@@ -2424,6 +2453,7 @@
         }
       });
       window.addEventListener('pointermove', e => {
+        if (gamePaused) return;
         if (mode === 'CHESS' && ptr.down && e.pointerId === ptr.id) {
           const dx = e.clientX - ptr.x, dy = e.clientY - ptr.y;
           ptr.moved += Math.abs(dx) + Math.abs(dy);
@@ -2470,6 +2500,11 @@
       const isPadStyleKey = e => e.code === 'Enter' || e.code === 'NumpadEnter' || e.key === 'OK' || e.key === 'Select' || (e.key && e.key.indexOf('Arrow') === 0);
       const isJumpKey = e => e.code === 'Space' || e.code === 'Digit0' || e.code === 'Numpad0';
       window.addEventListener('keydown', e => {
+        if (e.code === 'Escape' || e.code === 'KeyP') {          // ESC / P: szünet (P a szünetet fel is oldja)
+          if (!gamePaused) pauseGame(); else if (e.code === 'KeyP') resumeGame();
+          return;
+        }
+        if (gamePaused) return;
         keys[e.code] = true;
         if (mode === 'DUEL') {
           if (isJumpKey(e) || isFireKey(e) || (e.key && e.key.indexOf('Arrow') === 0)) e.preventDefault();
@@ -2503,11 +2538,12 @@
       const joyEnd = e => { for (const t of e.changedTouches) if (t.identifier === joyId) { joyId = null; joyKnob.style.transform = 'translate(0,0)'; touchMove.x = 0; touchMove.z = 0; } };
       joyZone.addEventListener('touchend', joyEnd);
       joyZone.addEventListener('touchcancel', joyEnd);
-      ui('t-fire').addEventListener('touchstart', e => { e.preventDefault(); inputMode = 'touch'; fireSrc.btn = true; syncFire(); }, { passive: false });
+      ui('t-fire').addEventListener('touchstart', e => { e.preventDefault(); if (gamePaused) return; inputMode = 'touch'; fireSrc.btn = true; syncFire(); }, { passive: false });
       ui('t-fire').addEventListener('touchend', e => { e.preventDefault(); fireSrc.btn = false; syncFire(); }, { passive: false });
       ui('t-fire').addEventListener('touchcancel', () => { fireSrc.btn = false; syncFire(); });
       ui('t-jump').addEventListener('touchstart', e => {
         e.preventDefault();
+        if (gamePaused) return;
         if (mode === 'DUEL' && duel.phase === 'FIGHT' && camera.position.y <= EYE_HEIGHT + 0.01) { duel.velY = 7.6; SND.jump(); }
       }, { passive: false });
 
@@ -2531,7 +2567,7 @@
       ['EASY', 'NORMAL', 'HARD'].forEach(k => ui('btn-diff-' + k).addEventListener('click', () => selectDiff(k)));
 
       function newGame() {
-        tweens.length = 0;
+        tweens.length = 0; laterQ.length = 0;
         game.playerSide = game.menuSide;
         game.state = startState();
         game.ids = initIds();
@@ -2551,7 +2587,7 @@
         renderCaptured();
         refreshHighlights();
         if (game.playerSide === 0) { game.phase = 'IDLE'; updateStatus(); }
-        else { game.phase = 'BOT'; updateStatus('A bot gondolkodik…'); setTimeout(botTurn, 900); }
+        else { game.phase = 'BOT'; updateStatus('A bot gondolkodik…'); later(botTurn, 900); }
       }
       function toMenu() {
         mode = 'MENU';
@@ -2566,6 +2602,45 @@
       ui('btn-end-view').addEventListener('click', () => ui('end-screen').classList.add('hidden'));
       ui('btn-cam').addEventListener('click', resetCamera);
 
+      // ===== SZÜNET =====
+      function abortDuel() {                                    // párbaj megszakítása (Főmenü) – onEnd nélkül
+        clearFire();
+        if (duel.bot && duel.bot.mesh) { scene.remove(duel.bot.mesh); duel.bot.mesh = null; }
+        if (duel.playerMesh) { scene.remove(duel.playerMesh); duel.playerMesh = null; }
+        duel.projectiles.forEach(p => scene.remove(p.mesh));
+        duel.projectiles.length = 0;
+        weaponGroup.visible = false;
+        ui('duel-hud').classList.add('hidden');
+        ui('touch-controls').classList.add('hidden');
+        ui('lock-hint').classList.add('hidden');
+        setBanner('');
+        duel.phase = '';
+      }
+      function pauseGame() {
+        if (gamePaused || (mode !== 'CHESS' && mode !== 'DUEL')) return;
+        gamePaused = true;
+        clearFire();
+        for (const k in keys) keys[k] = false;
+        touchMove.x = 0; touchMove.z = 0; joyId = null; joyKnob.style.transform = 'translate(0,0)';
+        ui('pause-screen').classList.remove('hidden');
+        try { if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); } catch (err) {}
+        try { if (audioCtx && audioCtx.suspend) audioCtx.suspend(); } catch (err) {}
+      }
+      function resumeGame() {
+        if (!gamePaused) return;
+        gamePaused = false;
+        ui('pause-screen').classList.add('hidden');
+        try { getAudio(); } catch (err) {}
+        if (mode === 'DUEL' && !touchDevice) { lockPointer(); ui('lock-hint').classList.toggle('hidden', locked); }
+      }
+      ui('btn-resume').addEventListener('click', resumeGame);
+      ui('btn-pause-menu').addEventListener('click', () => {
+        if (mode === 'DUEL') abortDuel();
+        gamePaused = false;
+        ui('pause-screen').classList.add('hidden');
+        toMenu();
+      });
+
       // ===== FŐCIKLUS =====
       game.state = startState();
       game.ids = initIds();
@@ -2573,8 +2648,10 @@
       let lastTime = performance.now();
       function animate(now) {
         requestAnimationFrame(animate);
-        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        const dt = gamePaused ? 0 : Math.min(0.05, (now - lastTime) / 1000);   // szünetben dt = 0
         lastTime = now;
+        if (gamePaused) { renderer.render(scene, camera); return; }              // minden megáll: párbaj-idő, bot, lövedékek, animációk, sakkbot
+        updateLater(dt);
         updateTweens(dt);
         updateFx(dt);
         if (mode === 'MENU') { orbit.yaw += dt * 0.07; updateChessCamera(); }

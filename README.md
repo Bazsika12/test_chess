@@ -39,6 +39,9 @@ Szabályos sakk a bot ellen (sáncolás, en passant, gyalogátváltozás, matt, 
 * **Bot:** Taktikus és Nagymester szinten mindig Királynőt választ, Újonc szinten néha Huszárt vagy Bástyát.
 * **Algebrai lépéskijelzés** a felső sávban (pl. `Utolsó lépés: e2 → e4`; ütésnél `×`, promóciónál a kapott bábu neve, elbukott párbajnál `✗`). Mobilon a sáv teljes szélességű, alatta egymás mellett áll a két veszteség-panel, így semmi nem fedi egymást.
 
+## Szünet
+`ESC` vagy `P` megállítja a játékot (`P` újra megnyomva folytatja); párbajban az `ESC` miatt megszűnő pointer lock is szünetet vált ki. Szünet alatt az időlépés 0, így megáll a párbaj visszaszámlálója, a bot mozgása és lövései, a lövedékek, az animációk, az effektek és a sakkbot gondolkodása is, a hangok pedig felfüggesztődnek. A sötét **SZÜNET** panelen a **Folytatás** újraindítja a játékot (párbajban visszakéri a pointer lockot), a **Főmenü** megszakítja a futó játékot.
+
 ## Irányítás
 | Eszköz | Sakk | Párbaj |
 | :--- | :--- | :--- |
