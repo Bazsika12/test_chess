@@ -8,8 +8,8 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <style>
     :root {
-      --orange: #F28C28;
-      --green: #22C55E;
+      --orange: #FF6900;
+      --green: #23B472;
       --bg: #0B1120;
       --panel: rgba(15, 23, 42, 0.92);
       --border: rgba(148, 163, 184, 0.28);
@@ -17,7 +17,10 @@
     }
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none;
         font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
-    html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: #F8FAFC; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: #F8FAFC; overscroll-behavior: none;
+      touch-action: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+    .overlay { touch-action: pan-y; }
+    #touch-controls, #touch-controls * { touch-action: none; user-select: none; -webkit-user-select: none; }
     #game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; touch-action: none; }
     .hidden { display: none !important; }
 
@@ -35,9 +38,11 @@
     .choice { background: rgba(30,41,59,.78); border: 2px solid rgba(148,163,184,.22); border-radius: 12px; padding: 12px 14px;
       color: #F8FAFC; cursor: pointer; text-align: left; transition: border-color .15s, background .15s; }
     .choice:hover { background: rgba(51,65,85,.88); }
+    .choice .ch { display: flex; align-items: center; gap: 10px; } .choice .ch svg { flex: none; }
+    .tlogo { display: inline-flex; vertical-align: middle; margin-left: 6px; } .tlogo svg { display: block; }
     .choice h3 { font-size: 16px; } .choice p { font-size: 12px; color: #CBD5E1; margin-top: 3px; line-height: 1.35; }
-    .choice.sel-0 { border-color: var(--orange); background: rgba(242,140,40,.18); }
-    .choice.sel-1 { border-color: var(--green); background: rgba(34,197,94,.16); }
+    .choice.sel-0 { border-color: var(--orange); background: rgba(255,105,0,.18); }
+    .choice.sel-1 { border-color: var(--green); background: rgba(35,180,114,.16); }
     .choice.sel-d { border-color: #38BDF8; background: rgba(56,189,248,.16); }
     .big-btn { width: 100%; padding: 15px; font-size: 17px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase;
       border: none; border-radius: 12px; cursor: pointer; color: #0B1120; margin-top: 16px;
@@ -51,6 +56,18 @@
     .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 10px 14px; backdrop-filter: blur(6px); }
     #turn-box { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); text-align: center; min-width: 280px; }
     #turn-label { font-size: 16px; font-weight: 800; }
+    #last-move { font-size: 13px; font-weight: 700; color: #FACC15; margin-top: 4px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    #promo-screen { z-index: 60; }
+    #promo-screen .card { max-width: 460px; text-align: center; }
+    #promo-screen h2 { font-size: 20px; margin-bottom: 4px; }
+    #promo-screen p { font-size: 13px; color: #94A3B8; margin-bottom: 14px; }
+    .promo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .promo-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 96px; padding: 10px;
+      border-radius: 14px; border: 2px solid rgba(148,163,184,.35); background: rgba(30,41,59,.9); color: #F8FAFC; font-size: 15px; font-weight: 800; cursor: pointer;
+      touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+    .promo-btn .pg { font-size: 46px; line-height: 1; }
+    .promo-btn:hover, .promo-btn:active { border-color: #FACC15; background: rgba(51,65,85,.95); }
+    #promo-cancel { margin-top: 12px; min-height: 48px; min-width: 48px; padding: 12px 18px; background: none; border: none; color: #94A3B8; font-size: 14px; cursor: pointer; text-decoration: underline; touch-action: manipulation; }
     #status-msg { font-size: 12.5px; color: #CBD5E1; margin-top: 3px; min-height: 16px; }
     .cap-box { position: absolute; top: 12px; width: 150px; font-size: 11px; color: #94A3B8; }
     .cap-box .glyphs { font-size: 20px; line-height: 1.15; min-height: 24px; word-break: break-all; }
@@ -64,7 +81,7 @@
 
     /* Párbaj HUD */
     #duel-hud { position: fixed; inset: 0; z-index: 12; pointer-events: none; }
-    .fighter { position: absolute; top: 12px; width: min(300px, 38vw); }
+    .fighter { position: absolute; top: 12px; width: min(300px, 36vw); }
     #fighter-left { left: 12px; } #fighter-right { right: 12px; text-align: right; }
     .fighter .face { width: 46px; height: 46px; float: left; margin-right: 10px; }
     .fighter .face.r { float: right; margin: 0 0 0 10px; }
@@ -78,9 +95,13 @@
     #crosshair::before, #crosshair::after { content: ''; position: absolute; background: rgba(255,255,255,.92); border-radius: 2px; }
     #crosshair::before { top: 12px; left: 3px; width: 20px; height: 2px; }
     #crosshair::after { left: 12px; top: 3px; width: 2px; height: 20px; }
-    #hitmarker { position: absolute; top: 50%; left: 50%; width: 24px; height: 24px; transform: translate(-50%, -50%) rotate(45deg); opacity: 0; transition: opacity .08s; }
-    #hitmarker::before, #hitmarker::after { content: ''; position: absolute; background: #EF4444; }
-    #hitmarker::before { top: 11px; left: 0; width: 24px; height: 2px; } #hitmarker::after { left: 11px; top: 0; width: 2px; height: 24px; }
+    #hitmarker { position: absolute; top: 50%; left: 50%; width: 30px; height: 30px; transform: translate(-50%, -50%) rotate(45deg); opacity: 0; transition: opacity .08s; pointer-events: none; --hm: #FFFFFF; --hg: rgba(0,0,0,.7); }
+    #hitmarker.head { --hm: #FACC15; --hg: #EF4444; width: 38px; height: 38px; }
+    #hitmarker::before, #hitmarker::after { content: ''; position: absolute; background: var(--hm); box-shadow: 0 0 6px var(--hg); }
+    #hitmarker::before { top: 50%; left: 0; width: 100%; height: 3px; margin-top: -1.5px; } #hitmarker::after { left: 50%; top: 0; height: 100%; width: 3px; margin-left: -1.5px; }
+    #snd-btn { position: fixed; right: 12px; top: 46%; z-index: 40; width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--border);
+      background: var(--panel); color: #fff; font-size: 20px; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+    #snd-btn:hover { background: rgba(51,65,85,.95); }
     #hurt-flash { position: absolute; inset: 0; background: radial-gradient(circle, rgba(239,68,68,0) 40%, rgba(239,68,68,.55) 100%); opacity: 0; transition: opacity .25s; }
     #duel-hint { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); font-size: 12px; color: #CBD5E1; white-space: nowrap; }
     #lock-hint { position: absolute; bottom: 46px; left: 50%; transform: translateX(-50%); font-size: 12px; color: var(--gold); white-space: nowrap;
@@ -102,8 +123,14 @@
     @media (max-width: 760px) {
       .grid2, .grid3 { grid-template-columns: 1fr; gap: 8px; }
       .card { padding: 16px; }
-      .cap-box { width: 110px; } #legend { display: none; }
-      #turn-box { min-width: 0; width: 56vw; top: 64px; }
+      /* Mobil sakk HUD: felül az állapotsáv teljes szélességben, alatta egymás mellett a két veszteség-panel – semmi sem fedi egymást */
+      #legend { display: none; }
+      #duel-hint { white-space: normal; width: calc(100vw - 24px); text-align: center; font-size: 11px; bottom: 8px; }
+      #lock-hint { white-space: normal; width: calc(100vw - 40px); text-align: center; }
+      #turn-box { min-width: 0; width: auto; left: 12px; right: 12px; transform: none; top: 8px; padding: 8px 12px; }
+      #turn-label { font-size: 15px; } #last-move { font-size: 13px; } #status-msg { font-size: 12px; }
+      .cap-box { top: 128px; width: calc(50% - 18px); }
+      .cap-box .glyphs { font-size: 17px; }
     }
   </style>
 </head>
@@ -118,8 +145,8 @@
 
       <div class="label">1. Válassz tábort</div>
       <div class="grid2">
-        <button class="choice sel-0" id="btn-side-0"><h3 style="color:var(--orange)">Narancs tábor</h3><p>Világos bábuk, te lépsz először.</p></button>
-        <button class="choice" id="btn-side-1"><h3 style="color:var(--green)">Zöld tábor</h3><p>Sötét bábuk, a bot kezd.</p></button>
+        <button class="choice sel-0" id="btn-side-0"><div class="ch"><svg viewBox="0 0 200 200" width="38" height="38" xmlns="http://www.w3.org/2000/svg" aria-label="Fidesz logó"><circle cx="100" cy="100" r="98" fill="#FF6900"/><text x="100" y="116" text-anchor="middle" fill="#FFFFFF" font-family="Arial Black, Impact, Arial, sans-serif" font-weight="900" font-style="italic" font-size="38" textLength="158" lengthAdjust="spacingAndGlyphs">FIDESZ</text></svg><div><h3 style="color:var(--orange)">Fidesz tábor</h3><p>Világos bábuk, te lépsz először.</p></div></div></button>
+        <button class="choice" id="btn-side-1"><div class="ch"><svg viewBox="0 0 200 190" width="44" height="42" xmlns="http://www.w3.org/2000/svg" aria-label="Tisza Párt logó"><rect width="200" height="190" rx="10" fill="#FFFFFF"/><path d="M138 92 L88 44 C66 24 16 34 16 74 C16 114 66 124 96 104" fill="none" stroke="#EC4450" stroke-width="22"/><path d="M62 52 L112 100 C134 120 184 110 184 70 C184 30 134 20 104 40" fill="none" stroke="#23B472" stroke-width="22"/><text x="100" y="176" text-anchor="middle" fill="#071630" font-family="Arial Black, Impact, Arial, sans-serif" font-weight="900" font-size="24" textLength="176" lengthAdjust="spacingAndGlyphs">TISZA PÁRT</text></svg><div><h3 style="color:var(--green)">Tisza Párt tábor</h3><p>Sötét bábuk, a bot kezd.</p></div></div></button>
       </div>
 
       <div class="label">2. Ellenfél (bot) szintje</div>
@@ -135,16 +162,17 @@
         <b>Szabályok:</b> a játék normál sakk (sáncolás, en passant, matt, patt). Lépéshez kattints a bábura, majd a célmezőre.<br>
         <b>⚔ Párbaj indul</b>, ha egy lépés <b>ütés</b> (pl. gyalog ütné a gyalogot), vagy a lépés <b>sakkot ad</b> (pl. a királynő sakkot ad a királynak). A támadó és a védő bábu egy lövöldözős arénában csap össze – te mindig a saját bábuddal harcolsz a bot ellen.<br>
         <b>Ha a támadó győz:</b> a lépés érvényes (az ütés megtörténik, a sakk megmarad). <b>Ha a védő győz:</b> ütésnél a támadó bábu kiesik, sakknál a lépés visszavonódik. A király támadóként sosem esik ki, csak a lépése vonódik vissza.<br>
-        <b>Párbaj-irányítás:</b> W A S D mozgás • egér célzás • bal gomb lövés • Shift futás • Space ugrás • fejlövés dupla sebzés. Érintőképernyőn: bal joystick, jobb oldal húzása = nézelődés, 🔥 gomb = lövés.<br>
+        <b>Párbaj-irányítás:</b> W A S D mozgás • egér célzás • bal gomb lövés • Shift futás • Space ugrás • fejlövés dupla sebzés. Érintőképernyőn: bal joystick = mozgás, a képernyő megérintése = lövés, az ujj húzásával célozhatsz (több ujjal egyszerre is).<br>
         <b>Kamera:</b> jobb gomb vagy húzás = forgatás • görgő = nagyítás • R = kamera visszaállítása.
       </div>
     </div>
   </div>
 
   <!-- SAKK HUD -->
+  <button id="snd-btn" type="button" aria-label="Hang kikapcsolása">🔊</button>
   <div id="chess-hud" class="hidden">
     <div class="panel cap-box" id="cap-left"><div id="cap-left-title">Elvesztett bábuid</div><div class="glyphs" id="cap-left-glyphs"></div></div>
-    <div class="panel" id="turn-box"><div id="turn-label">–</div><div id="status-msg"></div></div>
+    <div class="panel" id="turn-box"><div id="turn-label">–</div><div id="last-move">Utolsó lépés: –</div><div id="status-msg"></div></div>
     <div class="panel cap-box" id="cap-right"><div id="cap-right-title">Ellenfél vesztesége</div><div class="glyphs" id="cap-right-glyphs"></div></div>
     <div id="chess-buttons">
       <button class="mini-btn" id="btn-cam">⟳ Kamera</button>
@@ -152,7 +180,7 @@
     </div>
     <div class="panel" id="legend">
       <div><span class="dot" style="background:#4ADE80"></span>sima lépés</div>
-      <div><span class="dot" style="background:#EF4444"></span>⚔ párbaj (ütés vagy sakk)</div>
+      <div><span class="dot" style="background:#EF4444"></span>⚔ ütés (párbaj)</div><div style="color:#94A3B8">A sakkot adó lépés is párbajt indít.</div>
     </div>
   </div>
 
@@ -160,23 +188,37 @@
   <div id="duel-hud" class="hidden">
     <div id="hurt-flash"></div>
     <div class="panel fighter" id="fighter-left">
-      <canvas class="face" id="fl-face" width="72" height="72"></canvas><div class="nm" id="fl-name">–</div><div class="sub" id="fl-sub">–</div>
-      <div class="hpbar"><div id="fl-hp" style="background:linear-gradient(90deg,#EA580C,#F28C28)"></div></div>
+      <canvas class="face" id="fl-face" width="72" height="72"></canvas><div class="nm" id="fl-name">–</div><div class="sub"><span id="fl-sub">–</span><span class="tlogo" id="fl-logo"></span></div>
+      <div class="hpbar"><div id="fl-hp" style="background:linear-gradient(90deg,#D95500,#FF6900)"></div></div>
     </div>
     <div id="duel-timer">45</div>
     <div class="panel fighter" id="fighter-right">
-      <canvas class="face r" id="fr-face" width="72" height="72"></canvas><div class="nm" id="fr-name">–</div><div class="sub" id="fr-sub">–</div>
-      <div class="hpbar"><div id="fr-hp" style="background:linear-gradient(90deg,#16A34A,#4ADE80)"></div></div>
+      <canvas class="face r" id="fr-face" width="72" height="72"></canvas><div class="nm" id="fr-name">–</div><div class="sub"><span id="fr-sub">–</span><span class="tlogo" id="fr-logo"></span></div>
+      <div class="hpbar"><div id="fr-hp" style="background:linear-gradient(90deg,#1B8F58,#23B472)"></div></div>
     </div>
     <div id="crosshair"></div>
     <div id="hitmarker"></div>
     <div id="lock-hint" class="hidden">Kattints a képernyőre az egér-célzáshoz (vagy húzd az egeret)</div>
-    <div id="duel-hint">WASD mozgás • egér célzás • bal gomb lövés • Shift futás • Space ugrás</div>
+    <div id="duel-hint">WASD mozgás • egér célzás • bal gomb vagy érintés: lövés • Shift futás • Space ugrás</div>
   </div>
 
   <div id="banner" class="hidden"><div class="t" id="banner-t"></div><div class="s" id="banner-s"></div></div>
 
   <!-- VÉGE KÉPERNYŐ -->
+  <div id="promo-screen" class="overlay hidden">
+    <div class="card">
+      <h2>Gyalogátváltozás</h2>
+      <p>Mivé változzon a gyalogod?</p>
+      <div class="promo-grid">
+        <button class="promo-btn" id="promo-5" type="button"><span class="pg">♛</span>Királynő</button>
+        <button class="promo-btn" id="promo-4" type="button"><span class="pg">♜</span>Bástya</button>
+        <button class="promo-btn" id="promo-3" type="button"><span class="pg">♝</span>Futó</button>
+        <button class="promo-btn" id="promo-2" type="button"><span class="pg">♞</span>Huszár</button>
+      </div>
+      <button id="promo-cancel" type="button">Mégse (lépés visszavonása)</button>
+    </div>
+  </div>
+
   <div id="end-screen" class="overlay hidden">
     <div class="card" style="max-width:520px;text-align:center">
       <h2 id="end-title" style="font-size:30px;margin-bottom:10px">Vége</h2>
@@ -359,7 +401,7 @@
         const side = s.turn, p = b[m.from], t = p & 7;
         let castle = s.castle, ep = -1;
         const half = (t === P || m.cap) ? 0 : s.half + 1;
-        b[m.to] = m.promo ? (Q | (side << 3)) : p;
+        b[m.to] = m.promo ? ((m.promoTo || Q) | (side << 3)) : p;
         b[m.from] = 0;
         if (m.ep) b[m.to + (side === 0 ? -8 : 8)] = 0;
         if (m.castle === 1) { b[m.to - 1] = b[m.to + 1]; b[m.to + 1] = 0; }
@@ -481,8 +523,8 @@
       const BOARD_TOP = 0.3;
       const ARENA = { x: 0, z: -46, half: 16 };         // a párbaj-aréna a tábla és a Parlament között
       const TEAMS = [
-        { name: 'Narancs', css: '#F28C28', hex: 0xf28c28 },
-        { name: 'Zöld', css: '#22C55E', hex: 0x1f8a50 }
+        { name: 'Fidesz', css: '#FF6900', hex: 0xff6900 },
+        { name: 'Tisza Párt', css: '#23B472', hex: 0x23b472 }
       ];
       const PIECE_NAMES = ['', 'Gyalog', 'Huszár', 'Futó', 'Bástya', 'Királynő', 'Király'];
       const GLYPH = [['', '♙', '♘', '♗', '♖', '♕', '♔'], ['', '♟', '♞', '♝', '♜', '♛', '♚']];
@@ -819,7 +861,7 @@
           }
           add(G('sph.2', () => new THREE.SphereGeometry(0.2, 10, 8)), 0, 3.7, 0);
         } else if (type === 6) {
-          if (side === 0) { const bl = add(G('sph.8', () => new THREE.SphereGeometry(0.8, 18, 14)), 0, 1.55, 0.15); bl.scale.set(1, 0.95, 1); }   // a Narancs király nagy hasa
+          if (side === 0) { const bl = add(G('sph.8', () => new THREE.SphereGeometry(0.8, 18, 14)), 0, 1.55, 0.15); bl.scale.set(1, 0.95, 1); }   // a Fidesz király nagy hasa
           add(G('kingBody', () => lathe([[0, 0.4], [0.9, 0.4], [0.52, 1.3], [0.45, 2.6], [0.74, 2.8], [0.74, 3.0], [0, 3.0]])), 0, 0, 0);
           add(G('crossV', () => new THREE.BoxGeometry(0.28, 1.05, 0.28)), 0, 3.5, 0);
           add(G('crossH', () => new THREE.BoxGeometry(0.85, 0.28, 0.28)), 0, 3.65, 0);
@@ -873,6 +915,27 @@
         }
       }
 
+      // Párt-logók inline SVG-ként (menü, HUD, 3D táblák)
+      const LOGO_SVG = [
+        (w, h) => `<svg viewBox="0 0 200 200" width="${w}" height="${h}" xmlns="http://www.w3.org/2000/svg" aria-label="Fidesz logó"><circle cx="100" cy="100" r="98" fill="#FF6900"/><text x="100" y="116" text-anchor="middle" fill="#FFFFFF" font-family="Arial Black, Impact, Arial, sans-serif" font-weight="900" font-style="italic" font-size="38" textLength="158" lengthAdjust="spacingAndGlyphs">FIDESZ</text></svg>`,
+        (w, h) => `<svg viewBox="0 0 200 190" width="${w}" height="${h}" xmlns="http://www.w3.org/2000/svg" aria-label="Tisza Párt logó"><rect width="200" height="190" rx="10" fill="#FFFFFF"/><path d="M138 92 L88 44 C66 24 16 34 16 74 C16 114 66 124 96 104" fill="none" stroke="#EC4450" stroke-width="22"/><path d="M62 52 L112 100 C134 120 184 110 184 70 C184 30 134 20 104 40" fill="none" stroke="#23B472" stroke-width="22"/><text x="100" y="176" text-anchor="middle" fill="#071630" font-family="Arial Black, Impact, Arial, sans-serif" font-weight="900" font-size="24" textLength="176" lengthAdjust="spacingAndGlyphs">TISZA PÁRT</text></svg>`
+      ];
+      const LOGO_VB = [[200, 200], [200, 190]];
+      function makeLogoTexture(side) {
+        const cv = document.createElement('canvas');
+        cv.width = 256; cv.height = 256;
+        const cx = cv.getContext('2d');
+        const paint = () => { cx.fillStyle = '#ffffff'; cx.fillRect(0, 0, 256, 256); };
+        paint();
+        const tex = new THREE.CanvasTexture(cv);
+        if (typeof Image !== 'undefined') {
+          const img = new Image();
+          img.onload = () => { paint(); const [vw, vh] = LOGO_VB[side]; const k = 232 / Math.max(vw, vh); cx.drawImage(img, 128 - vw * k / 2, 128 - vh * k / 2, vw * k, vh * k); tex.needsUpdate = true; };
+          img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(LOGO_SVG[side](256, 256));
+        }
+        return tex;
+      }
+
       // ===== PÁRBAJ-ARÉNA =====
       const arenaObstacles = [];
       (function buildArena() {
@@ -896,11 +959,20 @@
         const cm = stdMat(0x7c8798, { roughness: 0.7 });
         [[-8, -4, 3.4, 3.4], [8, -4, 3.4, 3.4], [0, 0, 2.6, 6], [-9, 6, 4.2, 2.4], [9, 6, 4.2, 2.4], [0, -9, 5, 2]]
           .forEach(([dx, dz, w, d]) => box(ax + dx, az + dz, w, d, 2.3, cm));
-        // narancs és zöld sarokzászlók
-        [[-h + 1, h - 1, 0xf28c28], [h - 1, h - 1, 0xf28c28], [-h + 1, -h + 1, 0x22c55e], [h - 1, -h + 1, 0x22c55e]].forEach(([dx, dz, col]) => {
-          const b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 4.2, 0.5), new THREE.MeshBasicMaterial({ color: col }));
+        // Fidesz (+z térfél) és Tisza Párt (-z térfél) sarokoszlopai, tetejükön kétoldalas logótáblával
+        const logoTex = [makeLogoTexture(0), makeLogoTexture(1)];
+        [[-h + 1, h - 1, 0], [h - 1, h - 1, 0], [-h + 1, -h + 1, 1], [h - 1, -h + 1, 1]].forEach(([dx, dz, side]) => {
+          const b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 4.2, 0.5), new THREE.MeshBasicMaterial({ color: TEAMS[side].hex }));
           b.position.set(ax + dx, 2.1, az + dz);
           scene.add(b);
+          const face = Math.atan2(-dx, -dz);                       // befelé néz az aréna közepe felé
+          [0, Math.PI].forEach(extra => {
+            const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.2), new THREE.MeshBasicMaterial({ map: logoTex[side] }));
+            sign.rotation.y = face + extra;
+            const off = extra ? -0.27 : 0.27;
+            sign.position.set(ax + dx + Math.sin(face) * off, 5.3, az + dz + Math.cos(face) * off);
+            scene.add(sign);
+          });
         });
       })();
 
@@ -908,13 +980,13 @@
       // ===== KITALÁLT SZEREPLŐK ÉS PROCEDURÁLIS ARCOK =====
       // Index: 0-7 alapsor (a..h), 8-15 gyalogok (a..h). id = szín * 16 + index
       const CHARS = [
-        [ // Narancs tábor
+        [ // Fidesz tábor
           { n: 'Mozdonyi Jenő', train: true }, { n: 'Lovász Péter' }, { n: 'Fényes Kinga', f: true }, { n: 'Szalai Réka', f: true },
           { n: 'Dorogi Lajos' }, { n: 'Hegyi Gergő' }, { n: 'Patkós Máté' }, { n: 'Sínai Kálmán' },
           { n: 'Alma Alpár' }, { n: 'Borsos Bálint' }, { n: 'Csősz Tamás' }, { n: 'Dobos Antal' },
           { n: 'Eper Eszter', f: true }, { n: 'Fűzi Alexandra', f: true }, { n: 'Gyöngyös Zsolt' }, { n: 'Hajdú György' }
         ],
-        [ // Zöld tábor
+        [ // Tisza Párt tábor
           { n: 'Vasúti Dávid', train: true }, { n: 'Romhányi Romulusz' }, { n: 'Ligeti Ágnes', f: true }, { n: 'Lombos Anita', f: true },
           { n: 'Vízi Pál' }, { n: 'Réti Márk' }, { n: 'Nagy Elemér' }, { n: 'Pálya Gábor' },
           { n: 'Tavasz Zoltán' }, { n: 'Bokor Andrea', f: true }, { n: 'Csermely Szabolcs' }, { n: 'Domb Zsolt' },
@@ -925,8 +997,8 @@
       function initIds() {
         const ids = new Array(64).fill(-1);
         for (let c = 0; c < 8; c++) {
-          ids[c] = c; ids[8 + c] = 8 + c;                    // Narancs (világos)
-          ids[56 + c] = 16 + c; ids[48 + c] = 16 + 8 + c;    // Zöld (sötét)
+          ids[c] = c; ids[8 + c] = 8 + c;                    // Fidesz (világos)
+          ids[56 + c] = 16 + c; ids[48 + c] = 16 + 8 + c;    // Tisza Párt (sötét)
         }
         return ids;
       }
@@ -1035,7 +1107,7 @@
           ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.moveTo(90, 56); ctx.lineTo(102, 30); ctx.lineTo(128, 46); ctx.lineTo(154, 30); ctx.lineTo(166, 56); ctx.closePath(); ctx.fill();
         }
         ctx.restore();
-        ctx.strokeStyle = side === 0 ? '#F28C28' : '#22C55E'; ctx.lineWidth = 10;
+        ctx.strokeStyle = side === 0 ? '#FF6900' : '#23B472'; ctx.lineWidth = 10;
         ctx.beginPath(); ctx.arc(128, 128, 122, 0, Math.PI * 2); ctx.stroke();
         return (faceCanvasCache[id] = c);
       }
@@ -1055,32 +1127,89 @@
       const orbit = { yaw: 0, pitch: 0.92, dist: 30, target: new THREE.Vector3(0, 0, -4) };
       const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-      // ===== HANG =====
-      let audioCtx = null;
-      function tone(type, f0, f1, dur, gain) {
+      // ===== HANG (Web Audio szintetizátor, külső fájlok nélkül) =====
+      let audioCtx = null, master = null, noiseBuf = null;
+      let soundOn = true;
+      try { soundOn = localStorage.getItem('fpsChessSound') !== '0'; } catch (e) {}
+      function getAudio() {
         try {
-          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (!audioCtx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return null;
+            audioCtx = new AC();
+            master = audioCtx.createGain();
+            master.gain.value = soundOn ? 0.9 : 0;
+            master.connect(audioCtx.destination);
+          }
           if (audioCtx.state === 'suspended') audioCtx.resume();
-          const t = audioCtx.currentTime, o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          return audioCtx;
+        } catch (e) { return null; }
+      }
+      // iOS Safari: az AudioContext csak felhasználói érintésre/kattintásra oldódik fel
+      function unlockAudio() {
+        const c = getAudio();
+        if (!c) return;
+        try {
+          const s = c.createBufferSource();
+          s.buffer = c.createBuffer(1, 1, 22050);
+          s.connect(c.destination); s.start(0);
+        } catch (e) {}
+        if (c.state === 'running') ['pointerdown', 'touchend', 'click', 'keydown'].forEach(t => window.removeEventListener(t, unlockAudio, true));
+      }
+      ['pointerdown', 'touchend', 'click', 'keydown'].forEach(t => window.addEventListener(t, unlockAudio, true));
+
+      function tone(type, f0, f1, dur, gain, delay) {
+        if (!soundOn) return;
+        const c = getAudio();
+        if (!c) return;
+        try {
+          const t = c.currentTime + (delay || 0), o = c.createOscillator(), g = c.createGain();
           o.type = type;
           o.frequency.setValueAtTime(f0, t);
-          if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+          if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
           g.gain.setValueAtTime(gain, t);
           g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-          o.connect(g); g.connect(audioCtx.destination);
-          o.start(t); o.stop(t + dur);
+          o.connect(g); g.connect(master);
+          o.start(t); o.stop(t + dur + 0.02);
         } catch (e) {}
       }
+      function noise(dur, gain, freq, delay) {
+        if (!soundOn) return;
+        const c = getAudio();
+        if (!c) return;
+        try {
+          if (!noiseBuf) {
+            noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate);
+            const d = noiseBuf.getChannelData(0);
+            for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+          }
+          const t = c.currentTime + (delay || 0), s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+          s.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = freq || 1800;
+          g.gain.setValueAtTime(gain, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+          s.connect(f); f.connect(g); g.connect(master);
+          s.start(t); s.stop(t + dur + 0.02);
+        } catch (e) {}
+      }
+      function setSound(on) {
+        soundOn = on;
+        try { localStorage.setItem('fpsChessSound', on ? '1' : '0'); } catch (e) {}
+        if (master) master.gain.value = on ? 0.9 : 0;
+        const b = document.getElementById('snd-btn');
+        if (b) { b.textContent = on ? '🔊' : '🔇'; b.setAttribute('aria-label', on ? 'Hang kikapcsolása' : 'Hang bekapcsolása'); }
+      }
       const SND = {
-        move: () => tone('triangle', 300, 200, 0.12, 0.12),
-        capture: () => tone('square', 220, 90, 0.2, 0.12),
-        check: () => tone('sawtooth', 440, 660, 0.3, 0.12),
-        shoot: () => tone('sawtooth', 520, 110, 0.12, 0.1),
-        hit: () => tone('sine', 880, 880, 0.06, 0.1),
-        hurt: () => tone('square', 160, 70, 0.15, 0.12),
+        move: () => { tone('triangle', 320, 210, 0.12, 0.14); noise(0.04, 0.05, 900); },
+        capture: () => { tone('square', 230, 80, 0.22, 0.12); noise(0.12, 0.12, 700); },
+        check: () => { tone('sawtooth', 440, 660, 0.18, 0.11); tone('sawtooth', 660, 880, 0.22, 0.11, 0.16); },
+        shoot: () => { noise(0.11, 0.2, 2400); tone('sawtooth', 620, 90, 0.12, 0.1); },
+        hit: () => { tone('sine', 900, 700, 0.07, 0.14); noise(0.05, 0.08, 3000); },
+        headshot: () => { tone('sine', 1320, 1320, 0.14, 0.13); tone('sine', 1760, 1760, 0.22, 0.12, 0.07); tone('sine', 2640, 2640, 0.3, 0.07, 0.07); },
+        hurt: () => { tone('square', 170, 65, 0.16, 0.13); noise(0.1, 0.1, 500); },
+        jump: () => tone('sine', 220, 520, 0.14, 0.12),
         tick: () => tone('sine', 660, 660, 0.1, 0.1),
-        win: () => { tone('triangle', 440, 880, 0.4, 0.14); },
-        lose: () => { tone('triangle', 330, 110, 0.5, 0.14); }
+        win: () => { [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, 0.22, 0.14, i * 0.12)); },
+        lose: () => { [392, 330, 262, 196].forEach((f, i) => tone('triangle', f, f * 0.96, 0.28, 0.14, i * 0.16)); }
       };
 
       // ===== TWEENEK =====
@@ -1122,8 +1251,13 @@
           selRing.position.set(p.x, BOARD_TOP + 0.06, p.z);
           selRing.visible = true;
           game.moves.forEach(m => {
-            if (m.duel) { markerRing[m.to].visible = true; if (!m.cap) { markerDot[m.to].material.color.setHex(0xef4444); markerDot[m.to].visible = true; } }
-            else { markerDot[m.to].material.color.setHex(0x4ade80); markerDot[m.to].visible = true; }
+            // Piros gyűrű CSAK akkor, ha a célmezőn tényleg ellenfél-bábu áll (en passant: a leütendő gyalog mezején).
+            // Üres mezőn (sima lépés, sáncolás, en passant célmező, sakkot adó lépés) mindig csak zöld pötty.
+            const capSq = m.ep ? m.to + (s.turn === 0 ? -8 : 8) : m.to;
+            const tp = s.b[capSq];
+            const realTarget = !!m.cap && tp && (tp >> 3) !== s.turn && (tp & 7) !== K;
+            if (realTarget) markerRing[capSq].visible = true;
+            if (!realTarget || m.ep) { markerDot[m.to].material.color.setHex(0x4ade80); markerDot[m.to].visible = true; }
           });
         }
       }
@@ -1161,7 +1295,7 @@
         const s = game.state;
         if (game.selected >= 0) {
           const mv = game.moves.find(m => m.to === sq);
-          if (mv) { clearSelection(); playMove(mv); return; }
+          if (mv) { clearSelection(); if (mv.promo) openPromo(mv); else playMove(mv); return; }
         }
         const p = s.b[sq];
         if (p && (p >> 3) === game.playerSide && s.turn === game.playerSide) {
@@ -1172,6 +1306,47 @@
           game.moves.forEach(m => { m.duel = duelMove(s, m); });
           refreshHighlights();
         } else clearSelection();
+      }
+
+      // ===== GYALOGÁTVÁLTOZÁS =====
+      const PROMO_TYPES = [Q, R, B, N];
+      function sqName(sq) { return 'abcdefgh'[sq & 7] + ((sq >> 3) + 1); }
+      function setLastMove(m, note) {
+        const el = ui('last-move');
+        if (!m) { el.textContent = 'Utolsó lépés: –'; return; }
+        el.textContent = `Utolsó lépés: ${sqName(m.from)} ${note === 'fail' ? '✗' : (m.cap ? '×' : '→')} ${sqName(m.to)}${m.promo && note !== 'fail' ? ' (' + PIECE_NAMES[m.promoTo || Q] + ')' : ''}${note === 'fail' ? ' – sikertelen' : ''}`;
+      }
+      let promoMove = null;
+      function openPromo(m) {
+        promoMove = m;
+        game.phase = 'PROMO';
+        const side = game.playerSide;
+        PROMO_TYPES.forEach(t => {
+          const b = ui('promo-' + t);
+          b.querySelector('.pg').textContent = GLYPH[side][t];
+          b.querySelector('.pg').style.color = TEAMS[side].css;
+        });
+        ui('promo-screen').classList.remove('hidden');
+        ui('status-msg').textContent = 'Válaszd ki, mivé változzon a gyalog!';
+      }
+      function closePromo() { ui('promo-screen').classList.add('hidden'); }
+      PROMO_TYPES.forEach(t => ui('promo-' + t).addEventListener('click', () => {
+        if (game.phase !== 'PROMO' || !promoMove) return;
+        const m = Object.assign({}, promoMove, { promoTo: t });
+        promoMove = null; closePromo();
+        playMove(m);
+      }));
+      ui('promo-cancel').addEventListener('click', () => {
+        if (game.phase !== 'PROMO') return;
+        const from = promoMove ? promoMove.from : -1;
+        promoMove = null; closePromo(); game.phase = 'IDLE'; updateStatus();
+        if (from >= 0) onSquareClick(from);                 // a gyalog újra kijelölve, a lépések kiemelve
+      });
+      // A bot automatikusan választ: Taktikus/Nagymester mindig Királynő, Újonc néha Huszár vagy Bástya
+      function botPromoChoice() {
+        if (game.diff !== 'EASY') return Q;
+        const r = Math.random();
+        return r < 0.6 ? Q : (r < 0.8 ? N : R);
       }
 
       function playMove(m) {
@@ -1209,11 +1384,13 @@
           game.ids[m.from] = -1;
           if (meshAt[m.from]) { fadeOutMesh(meshAt[m.from]); meshAt[m.from] = null; }
           game.lastMove = null;
+          setLastMove(m, 'fail');
           renderCaptured();
           afterPly('A védő győzött: a támadó bábu kiesett!');
         } else {
           game.state = { b: s.b, turn: 1 - mover, castle: s.castle, ep: -1, half: s.half + 1 };
           game.lastMove = null;
+          setLastMove(m, 'fail');
           afterPly('A védő győzött: a lépés visszavonva.');
         }
       }
@@ -1241,11 +1418,12 @@
         addTween(0.55, u => {
           mesh.position.set(from.x + (to.x - from.x) * u, BOARD_TOP + Math.sin(u * Math.PI) * hop, from.z + (to.z - from.z) * u);
         }, () => {
-          if (capMesh) fadeOutMesh(capMesh);
+          if (capMesh) { if (Math.random() < 0.7) meshEmote(capMesh); fadeOutMesh(capMesh); }
           if (m.promo) { removePieceMesh(m.to); }
           game.state = ns;
           syncPieces(ns);
           renderCaptured();
+          if (Math.random() < 0.5) squareEmote(m.to);
           afterPly(msg);
         });
         if (m.castle) {
@@ -1259,6 +1437,7 @@
           }
         }
         game.lastMove = m;
+        setLastMove(m);
         game.phase = 'ANIM';
       }
 
@@ -1275,15 +1454,16 @@
           return;
         }
         if (s.half >= 100 || insufficientMaterial(s.b)) { endGame('DÖNTETLEN', 'Nincs elég anyag a mattoláshoz, vagy lejárt az 50 lépéses szabály.', -1); return; }
-        if (chk) SND.check();
+        if (chk) { SND.check(); if (Math.random() < 0.8) squareEmote(findKing(s.b, s.turn)); }
         if (s.turn === game.playerSide) { game.phase = 'IDLE'; updateStatus(msg); }
         else { game.phase = 'BOT'; updateStatus(msg || 'A bot gondolkodik…'); setTimeout(botTurn, 700); }
       }
 
       function botTurn() {
         if (game.phase !== 'BOT' || mode !== 'CHESS') return;
-        const m = chooseBotMove(game.state, game.diff);
+        let m = chooseBotMove(game.state, game.diff);
         if (!m) return;
+        if (m.promo) m = Object.assign({}, m, { promoTo: botPromoChoice() });
         playMove(m);
       }
 
@@ -1306,21 +1486,52 @@
       const keys = {};
       const touchMove = { x: 0, z: 0 };
       let locked = false;
+      const fireSrc = { mouse: false, btn: false };
+      const touchIds = new Map();      // pointerId -> {x, y}: minden, a vásznon lévő ujj lő és célzásra is használható
+      const syncFire = () => { duel.fire = fireSrc.mouse || fireSrc.btn || touchIds.size > 0; };
+      const clearFire = () => { fireSrc.mouse = false; fireSrc.btn = false; touchIds.clear(); duel.fire = false; };
+
+      // Taktikai impulzus-karabély: tok, cső + csőszájfék, kézvédő, tár, markolat, vállra támasz, irányzék, színes jelzősáv
+      function makeRifle(hex) {
+        const g = new THREE.Group();
+        const dark = new THREE.MeshStandardMaterial({ color: 0x1f2937, metalness: 0.7, roughness: 0.35 });
+        const steel = new THREE.MeshStandardMaterial({ color: 0x6b7280, metalness: 0.8, roughness: 0.3 });
+        const acc = new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: 0.5 });
+        const part = (geo, mat, x, y, z, rx) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (rx) m.rotation.x = rx; g.add(m); return m; };
+        part(new THREE.BoxGeometry(0.09, 0.12, 0.42), dark, 0, 0, 0);                         // tok
+        part(new THREE.BoxGeometry(0.08, 0.09, 0.3), dark, 0, -0.005, 0.35);                  // kézvédő
+        const barrel = part(new THREE.CylinderGeometry(0.018, 0.018, 0.5, 10), steel, 0, 0.01, 0.74); barrel.rotation.x = Math.PI / 2;
+        const brake = part(new THREE.CylinderGeometry(0.03, 0.03, 0.09, 10), steel, 0, 0.01, 1.02); brake.rotation.x = Math.PI / 2;
+        part(new THREE.BoxGeometry(0.06, 0.2, 0.1), dark, 0, -0.15, 0.06, 0.2);               // tár
+        part(new THREE.BoxGeometry(0.05, 0.13, 0.07), dark, 0, -0.1, -0.13, -0.3);            // markolat
+        part(new THREE.BoxGeometry(0.07, 0.1, 0.26), dark, 0, -0.01, -0.33);                  // vállra támasz
+        part(new THREE.BoxGeometry(0.04, 0.03, 0.22), steel, 0, 0.075, 0.05);                 // sín
+        part(new THREE.BoxGeometry(0.03, 0.05, 0.03), steel, 0, 0.09, 0.5);                   // célgömb
+        part(new THREE.BoxGeometry(0.094, 0.025, 0.3), acc, 0, 0.045, 0.1);                   // jelzősáv
+        const flash = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff1a8 }));
+        flash.position.set(0, 0.01, 1.1); flash.visible = false; g.add(flash);
+        g.userData.flash = flash; g.userData.accent = acc;
+        return g;
+      }
+      function flashRifle(g) {
+        if (!g || !g.userData.flash) return;
+        g.userData.flash.visible = true;
+        setTimeout(() => { g.userData.flash.visible = false; }, 55);
+      }
 
       const weaponGroup = new THREE.Group();
-      const gunBody = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.58), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.3 }));
-      const gunAccent = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.05, 0.42), new THREE.MeshStandardMaterial({ color: 0xf28c28, emissive: 0xf28c28, emissiveIntensity: 0.45 }));
-      gunAccent.position.y = 0.06;
-      weaponGroup.add(gunBody, gunAccent);
-      weaponGroup.position.set(0.32, -0.28, -0.52);
+      const rifleView = makeRifle(0xff6900);
+      rifleView.scale.setScalar(0.55);
+      rifleView.rotation.y = Math.PI;      // a cső a kamera nézési iránya (-z) felé mutat
+      weaponGroup.add(rifleView);
+      weaponGroup.position.set(0.28, -0.27, -0.5);
       weaponGroup.visible = false;
       camera.add(weaponGroup);
-      const sausageView = makeSausage(); sausageView.scale.setScalar(1.1); sausageView.visible = false;
-      const duckView = makeDuck(); duckView.visible = false;
-      weaponGroup.add(sausageView, duckView);
 
-      const projGeo = new THREE.SphereGeometry(0.14, 8, 8);
-      const projMats = [new THREE.MeshBasicMaterial({ color: 0xf28c28 }), new THREE.MeshBasicMaterial({ color: 0x22c55e })];
+      // Lövedék: nyúlt, tracer-szerű, a repülési irányba forgatva
+      const projGeo = new THREE.CylinderGeometry(0.035, 0.035, 1.1, 6);
+      const projMats = [new THREE.MeshBasicMaterial({ color: 0xffb066 }), new THREE.MeshBasicMaterial({ color: 0x86efac })];
+      const UP = new THREE.Vector3(0, 1, 0);
 
       function setHpBar(mesh, ratio) {
         const fill = mesh.userData.hpFill;
@@ -1328,29 +1539,6 @@
         const r = clamp(ratio, 0.01, 1);
         fill.scale.x = r;
         fill.position.x = -0.47 * (1 - r);
-      }
-
-      // Király-gegek: a Narancs király kolbászt, a Zöld király gumikacsát lő
-      function makeSausage() {
-        const g = new THREE.Group();
-        const mat = new THREE.MeshStandardMaterial({ color: 0xa8401f, roughness: 0.55 });
-        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.62, 10), mat);
-        body.rotation.x = Math.PI / 2;
-        const e1 = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), mat); e1.position.z = 0.31;
-        const e2 = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), mat); e2.position.z = -0.31;
-        const mustard = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.02, 0.4), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
-        mustard.position.y = 0.09;
-        g.add(body, e1, e2, mustard);
-        return g;
-      }
-      function makeDuck() {
-        const g = new THREE.Group();
-        const yel = new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.4 });
-        const b = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), yel); b.scale.set(1, 0.8, 1.25);
-        const h = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), yel); h.position.set(0, 0.17, 0.2);
-        const beak = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.04, 0.12), new THREE.MeshBasicMaterial({ color: 0xf97316 })); beak.position.set(0, 0.16, 0.34);
-        g.add(b, h, beak);
-        return g;
       }
 
       function buildFighterMesh(side, type, charId) {
@@ -1381,18 +1569,15 @@
           P.head.add(face);
         }
         g.add(P.head);
-        P.gun = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 0.6), dark);
-        P.gun.position.set(0, -0.5, 0.28);
+        P.gun = makeRifle(TEAMS[side].hex);                   // a puska a kéz előtt, előre néz (az alkar -1.35 rad elfordulását kompenzáljuk)
+        P.gun.scale.setScalar(0.72);
+        P.gun.position.set(0, -0.45, 0.02);
+        P.gun.rotation.x = 1.35;
         P.armR.add(P.gun);
-        if (charId === 4) {                                   // Narancs király: nagy has + kolbászfegyver
+        if (charId === 4) {                                   // Fidesz király: nagy has
           const belly = new THREE.Mesh(new THREE.SphereGeometry(0.5, 18, 14), body);
           belly.scale.set(1.15, 1.0, 1.0); belly.position.set(0, 0.98, 0.16); belly.castShadow = true;
           g.add(belly);
-          P.gun.visible = false;
-          P.gun = makeSausage(); P.gun.position.set(0, -0.5, 0.3); P.armR.add(P.gun);
-        } else if (charId === 20) {                           // Zöld király: gumikacsa-fegyver
-          P.gun.visible = false;
-          P.gun = makeDuck(); P.gun.position.set(0, -0.5, 0.3); P.armR.add(P.gun);
         }
         P.popcorn = new THREE.Group();
         const cup = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.36, 0.26), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
@@ -1411,7 +1596,7 @@
         g.add(emblem);
         const hpBg = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.14), new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide }));
         hpBg.position.y = 3.45;
-        const hpFill = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 0.09), new THREE.MeshBasicMaterial({ color: side === 0 ? 0xf28c28 : 0x22c55e, side: THREE.DoubleSide }));
+        const hpFill = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 0.09), new THREE.MeshBasicMaterial({ color: side === 0 ? 0xff6900 : 0x23b472, side: THREE.DoubleSide }));
         hpFill.position.z = 0.01;
         hpBg.add(hpFill);
         g.add(hpBg);
@@ -1419,11 +1604,118 @@
         return g;
       }
 
-      // ===== GYŐZELMI EMOTE (külső nézetből, 3 mp) =====
-      const EMOTES = [
-        { k: 'cinema', t: '🍿 ABSZOLÚT MOZI 🍿' }, { k: 'dance', t: '💃 TÁNC! 💃' }, { k: 'hero', t: '🦸 SZUPERHŐS! 🦸' },
-        { k: 'spin', t: '🌀 PÖRGETŐ! 🌀' }, { k: 'chicken', t: '🐔 KAKASTÁNC! 🐔' }
+      // ===== EMOTE-RENDSZER: minden szereplőnek saját, 3 különböző emote-ja =====
+      const EMOTE_KINDS = [
+        { k: 'cinema', i: '🍿', a: 'wobble' }, { k: 'dance', i: '💃', a: 'hop' }, { k: 'hero', i: '🦸', a: 'pulse' },
+        { k: 'spin', i: '🌀', a: 'spin' }, { k: 'chicken', i: '🐔', a: 'shake' }
       ];
+      const GENERAL_LINES = [
+        'Ez aztán a mozi!', 'Hozzatok popcornt!', 'Hűha!', 'Na ez fájt…', 'Én voltam a legjobb!', 'Tapsot kérek!', 'Ugye nem látta senki?',
+        'Mindjárt rátok lépek!', 'Ez csak egy játék, ugye?', 'Hol a kávém?', 'Ezt még megbeszéljük…', 'Bumm!', 'Ez a tánc most jött!',
+        'Hopp, elrontottam!', 'Szuperhős vagyok!', 'Pörgök, mint a búgócsiga!', 'Kot-kot-kot!', 'Szép nap a sakkhoz!', 'Ne nézz így rám!',
+        'Kitartás, csapat!', 'Hagyjatok békén, gondolkodom.', 'Tiszta ügy.', 'Hú, de szép a Parlament!', 'Zsepit valaki?',
+        'Egy kis móka sosem árt!', 'Kérek még egy esélyt!', 'Na, ki a következő?', 'Ez hogy sikerült?!', 'Jaj, a lábam!', 'Ez egy különleges lépés volt.',
+        'Nyugi, nyugi, megvan!', 'Mondtam, hogy nyerek!', 'Szerintem ez döntetlen.', 'Csak én látom a táblát?', 'Ez most komoly?'
+      ];
+      const ROLE_LINES = {
+        1: ['Gyalog vagyok, de büszke!', 'Egy lépés, egy álom.', 'Egyszer még királynő leszek!', 'Előre, mindig előre!', 'A gyalog is ember!'],
+        2: ['Ugrom, mint a huszár!', 'Én mindig L-alakban gondolkodom.', 'Patkó-patkó!', 'Ki ugrik át rajtam?', 'Lóhalálában érkeztem!'],
+        3: ['Átlósan élni jó!', 'A futó sosem fárad.', 'Ferdén nézem a világot.', 'Futok, ahogy bírok!', 'Ez az én átlóm!'],
+        4: ['Bástya vagyok, nem mozdulok!', 'Sínen vagyok.', 'Egyenesen, mint a sín!', 'Végállomás: matt!', 'Utasok, vigyázat, vonat!'],
+        5: ['A királynő kérem!', 'Minden irányba szeretek lépni.', 'Én vagyok a legerősebb!', 'Hajtsatok fejet!', 'Ez az én táblám.'],
+        6: ['A király kérem!', 'Csak lassan, én vagyok a király.', 'Vigyázzatok a koronámra!', 'Ki merészel sakkot adni?', 'Fenséges lépés!']
+      };
+      const roleOfId = id => { const k = id & 15; return k >= 8 ? 1 : (k === 0 || k === 7 ? 4 : (k === 1 || k === 6 ? 2 : (k === 2 || k === 5 ? 3 : (k === 3 ? 5 : 6)))); };
+      const emoteCache = {};
+      function emotesOf(id) {
+        if (emoteCache[id]) return emoteCache[id];
+        const rnd = mulberry(id * 104729 + 7);
+        const shuf = arr => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
+        let kinds = shuf(EMOTE_KINDS);
+        if (id === 20) kinds = [EMOTE_KINDS[0]].concat(kinds.filter(x => x.k !== 'cinema'));   // a Tisza Párt királya jelmondata az abszolút mozi
+        const role = ROLE_LINES[roleOfId(id)];
+        const lines = [role[Math.floor(rnd() * role.length)]].concat(shuf(GENERAL_LINES).slice(0, 2));
+        const set = [0, 1, 2].map(n => ({ k: kinds[n].k, a: kinds[n].a, t: `${kinds[n].i} ${lines[n]}` }));
+        if (id === 20) set[0].t = '🍿 Abszolút mozi!';
+        return (emoteCache[id] = set);
+      }
+      const lastEmote = {};
+      function randomEmote(id) {
+        const set = emotesOf(id);
+        let idx;
+        do { idx = Math.floor(Math.random() * set.length); } while (set.length > 1 && idx === lastEmote[id]);   // ne ismétlődjön egymás után
+        lastEmote[id] = idx;
+        return set[idx];
+      }
+
+      let activeBubbles = 0;
+      function showBubble(parent, text, pos, dur) {
+        if (activeBubbles >= 5) return;
+        const c = document.createElement('canvas');
+        c.width = 640; c.height = 128;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = 'rgba(255,255,255,0.96)';
+        if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(6, 6, 628, 100, 28); ctx.fill(); } else ctx.fillRect(6, 6, 628, 100);
+        ctx.fillStyle = 'rgba(255,255,255,0.96)';
+        ctx.beginPath(); ctx.moveTo(300, 104); ctx.lineTo(320, 126); ctx.lineTo(340, 104); ctx.fill();
+        ctx.fillStyle = '#0f172a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        let fs = 46;
+        ctx.font = `bold ${fs}px "Segoe UI", Arial, sans-serif`;
+        while (ctx.measureText(text).width > 590 && fs > 22) { fs -= 2; ctx.font = `bold ${fs}px "Segoe UI", Arial, sans-serif`; }
+        ctx.fillText(text, 320, 58);
+        const tex = new THREE.CanvasTexture(c);
+        const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+        const sp = new THREE.Sprite(mat);
+        sp.scale.set(6, 1.2, 1);
+        sp.position.set(pos.x, pos.y, pos.z);
+        sp.renderOrder = 20;
+        parent.add(sp);
+        activeBubbles++;
+        const y0 = pos.y;
+        addTween(dur, u => { mat.opacity = u > 0.8 ? (1 - u) / 0.2 : 1; sp.position.y = y0 + u * 0.5; }, () => {
+          parent.remove(sp); tex.dispose(); mat.dispose(); activeBubbles--;
+        });
+      }
+
+      const PIECE_TOPS = { 1: 2.4, 2: 3.2, 3: 3.7, 4: 3.2, 5: 3.9, 6: 4.5 };
+      // Táblán álló bábu emote-ja: felugró buborék + a típusnak megfelelő kis animáció
+      function meshEmote(mesh) {
+        if (!mesh || mesh.userData.charId === undefined || mesh.userData.charId < 0) return;
+        const em = randomEmote(mesh.userData.charId);
+        const top = PIECE_TOPS[mesh.userData.type] + 2.8;
+        showBubble(scene, em.t, { x: mesh.position.x, y: BOARD_TOP + top, z: mesh.position.z }, 2.4);
+        const ry = mesh.rotation.y;
+        addTween(1.1, u => {
+          if (em.a === 'wobble') mesh.rotation.z = Math.sin(u * Math.PI * 6) * 0.25 * (1 - u);
+          else if (em.a === 'hop') mesh.position.y = BOARD_TOP + Math.abs(Math.sin(u * Math.PI * 3)) * 1.2;
+          else if (em.a === 'pulse') mesh.scale.setScalar(1 + Math.sin(u * Math.PI) * 0.3);
+          else if (em.a === 'spin') mesh.rotation.y = ry + u * Math.PI * 2;
+          else mesh.rotation.x = Math.sin(u * 40) * 0.15 * (1 - u);
+        }, () => { mesh.rotation.set(0, ry, 0); mesh.scale.setScalar(1); if (em.a === 'hop') mesh.position.y = BOARD_TOP; });
+      }
+      function squareEmote(sq) { if (sq >= 0) meshEmote(meshAt[sq]); }
+      let idleEmoteT = 3;
+      function updateIdleEmotes(dt) {
+        idleEmoteT -= dt;
+        if (idleEmoteT > 0) return;
+        idleEmoteT = 4 + Math.random() * 5;
+        if (mode !== 'CHESS' || (game.phase !== 'IDLE' && game.phase !== 'BOT')) return;
+        const occ = [];
+        for (let i = 0; i < 64; i++) if (meshAt[i]) occ.push(i);
+        if (occ.length) squareEmote(occ[Math.floor(Math.random() * occ.length)]);
+      }
+      let hintTimer = null;
+      const IS_TOUCH = ('ontouchstart' in window) || (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0);
+      const HINT_DEFAULT = IS_TOUCH ? 'Bal joystick: mozgás • érintés: lövés • ujj húzása: célzás' : 'WASD mozgás • egér célzás • bal gomb vagy érintés: lövés • Shift futás • Space ugrás';
+      ui('duel-hint').textContent = HINT_DEFAULT;
+      function setHint(text) {
+        const h = ui('duel-hint');
+        h.textContent = text;
+        clearTimeout(hintTimer);
+        hintTimer = setTimeout(() => { h.textContent = HINT_DEFAULT; }, 2200);
+      }
+
+      // ===== GYŐZELMI EMOTE (külső nézetből, 3 mp) =====
       const EMOTE_TIME = 3.0;
       function startEmote() {
         const playerWon = duel.playerWon;
@@ -1436,8 +1728,9 @@
           duel.playerMesh = mesh;
           if (duel.bot.mesh) duel.bot.mesh.visible = false;
         } else mesh = duel.bot.mesh;
-        // A Zöld király (id 20) jelmondata: mindig az abszolút mozi; mindenki más véletlenszerűt kap.
-        const def = w.charId === 20 ? EMOTES[0] : EMOTES[Math.floor(Math.random() * EMOTES.length)];
+        // A győztes a saját 3 emote-jából választ véletlenszerűen (a Tisza Párt királya mindig az abszolút mozit).
+        const mySet = emotesOf(w.charId);
+        const def = w.charId === 20 ? mySet[0] : mySet[Math.floor(Math.random() * mySet.length)];
         const P = mesh.userData.parts;
         P.gun.visible = false; P.popcorn.visible = def.k === 'cinema'; P.cape.visible = def.k === 'hero';
         mesh.userData.hpBar.visible = false;
@@ -1563,23 +1856,20 @@
         duel.yaw = 0; duel.pitch = 0; duel.velY = 0; duel.vel.set(0, 0, 0); duel.prev.copy(camera.position);
         duel.projectiles.forEach(p => scene.remove(p.mesh));
         duel.projectiles.length = 0;
-        duel.info = info; duel.phase = 'INTRO'; duel.t = 0; duel.timeLeft = DUEL_TIME; duel.fire = false;
-        gunAccent.material.color.setHex(TEAMS[duel.player.side].hex);
-        gunAccent.material.emissive.setHex(TEAMS[duel.player.side].hex);
+        duel.info = info; duel.phase = 'INTRO'; duel.t = 0; duel.timeLeft = DUEL_TIME; clearFire();
+        rifleView.userData.accent.color.setHex(TEAMS[duel.player.side].hex);
+        rifleView.userData.accent.emissive.setHex(TEAMS[duel.player.side].hex);
         weaponGroup.visible = true;
-        const altW = duel.player.charId === 4 || duel.player.charId === 20;
-        gunBody.visible = !altW; gunAccent.visible = !altW;
-        sausageView.visible = duel.player.charId === 4;
-        duckView.visible = duel.player.charId === 20;
         const lbl = (f, who) => {
           ui(f + '-name').textContent = `${(charOf(who.charId) || { n: PIECE_NAMES[who.type] }).n}${who.human ? ' (TE)' : ''}`;
           if (who.charId >= 0) drawFaceTo(ui(f + '-face'), who.charId);
           ui(f + '-name').style.color = TEAMS[who.side].css;
           ui(f + '-sub').textContent = `${PIECE_NAMES[who.type]} • ${TEAMS[who.side].name} • ${who.isAtk ? 'támadó' : 'védő'}`;
+          ui(f + '-logo').innerHTML = LOGO_SVG[who.side](26, 26);
         };
         lbl('fl', duel.player); lbl('fr', bot);
-        ui('fl-hp').style.background = duel.player.side === 0 ? 'linear-gradient(90deg,#EA580C,#F28C28)' : 'linear-gradient(90deg,#16A34A,#4ADE80)';
-        ui('fr-hp').style.background = bot.side === 0 ? 'linear-gradient(90deg,#EA580C,#F28C28)' : 'linear-gradient(90deg,#16A34A,#4ADE80)';
+        ui('fl-hp').style.background = duel.player.side === 0 ? 'linear-gradient(90deg,#D95500,#FF6900)' : 'linear-gradient(90deg,#1B8F58,#23B472)';
+        ui('fr-hp').style.background = bot.side === 0 ? 'linear-gradient(90deg,#D95500,#FF6900)' : 'linear-gradient(90deg,#1B8F58,#23B472)';
         ui('fl-hp').style.width = '100%'; ui('fr-hp').style.width = '100%';
         ui('duel-timer').textContent = DUEL_TIME;
         if (touchDevice) ui('touch-controls').classList.remove('hidden');
@@ -1588,6 +1878,7 @@
       }
 
       function endDuel(attackerWon) {
+        clearFire();                                           // párbaj végén ne ragadjon be a lövés / kameraforgatás
         if (duel.bot && duel.bot.mesh) { scene.remove(duel.bot.mesh); duel.bot.mesh = null; }
         if (duel.playerMesh) { scene.remove(duel.playerMesh); duel.playerMesh = null; }
         duel.projectiles.forEach(p => scene.remove(p.mesh));
@@ -1608,23 +1899,56 @@
       function spawnProjectile(origin, dir, side, owner, dmg) {
         const mesh = new THREE.Mesh(projGeo, projMats[side]);
         mesh.position.copy(origin);
+        mesh.quaternion.setFromUnitVectors(UP, dir);
         scene.add(mesh);
         duel.projectiles.push({ mesh, vel: dir.clone().multiplyScalar(62), owner, dmg, life: 1.6 });
       }
 
+      let hmTimer = null;
+      function showHitmarker(head) {
+        const hm = ui('hitmarker');
+        hm.className = head ? 'head' : '';
+        hm.style.opacity = '1';
+        clearTimeout(hmTimer);
+        hmTimer = setTimeout(() => { hm.style.opacity = '0'; }, head ? 190 : 120);
+      }
+      // gyorsan felfelé lebegő sebzésszám az ellenfél fölött
+      function showDamage(f, amount, head) {
+        if (!f.mesh) return;
+        const c = document.createElement('canvas');
+        c.width = 192; c.height = 96;
+        const cx = c.getContext('2d');
+        cx.font = 'bold 64px "Segoe UI", Arial, sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+        cx.lineWidth = 8; cx.strokeStyle = 'rgba(15,23,42,0.9)'; cx.strokeText('-' + amount, 96, 50);
+        cx.fillStyle = head ? '#FACC15' : '#FFFFFF'; cx.fillText('-' + amount, 96, 50);
+        const tex = new THREE.CanvasTexture(c);
+        const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+        const sp = new THREE.Sprite(mat);
+        const s = head ? 1.5 : 1.1;
+        sp.scale.set(s * 1.5, s * 0.75, 1);
+        const x0 = (Math.random() - 0.5) * 0.7;
+        sp.position.set(x0, 3.2, 0); sp.renderOrder = 25;
+        const parent = f.mesh;
+        parent.add(sp);
+        addTween(0.7, u => { sp.position.y = 3.2 + u * 1.3; mat.opacity = u > 0.55 ? (1 - u) / 0.45 : 1; }, () => { parent.remove(sp); tex.dispose(); mat.dispose(); });
+      }
+
       function hitFighter(f, dmg, head) {
-        f.hp = Math.max(0, f.hp - dmg * (head ? 1.6 : 1));
+        const real = dmg * (head ? 1.6 : 1);
+        f.hp = Math.max(0, f.hp - real);
         if (f.human) {
           SND.hurt();
           ui('hurt-flash').style.opacity = '1';
           setTimeout(() => { ui('hurt-flash').style.opacity = '0'; }, 160);
           ui('fl-hp').style.width = (f.hp / f.maxHp * 100) + '%';
+          if (f.hp > 0 && Math.random() < 0.25 && f.charId >= 0) setHint(`${(charOf(f.charId) || { n: '' }).n}: ${randomEmote(f.charId).t}`);
         } else {
-          SND.hit();
-          ui('hitmarker').style.opacity = '1';
-          setTimeout(() => { ui('hitmarker').style.opacity = '0'; }, 110);
+          if (head) SND.headshot(); else SND.hit();
+          showHitmarker(head);
+          showDamage(f, Math.round(real), head);
           ui('fr-hp').style.width = (f.hp / f.maxHp * 100) + '%';
           setHpBar(f.mesh, f.hp / f.maxHp);
+          if (f.hp > 0 && Math.random() < 0.3 && f.charId >= 0) showBubble(f.mesh, randomEmote(f.charId).t, { x: 0, y: 3.95, z: 0 }, 1.8);
         }
       }
 
@@ -1634,6 +1958,7 @@
         p.fireCd = p.st.cd;
         SND.shoot();
         weaponGroup.position.z = -0.38;
+        flashRifle(rifleView);
         const dir = new THREE.Vector3();
         camera.getWorldDirection(dir);
         const o = camera.position.clone().addScaledVector(dir, 0.7);
@@ -1666,6 +1991,7 @@
           dir.normalize();
           origin.addScaledVector(dir, 0.6);
           spawnProjectile(origin, dir, b.side, 'bot', b.st.dmg * b.dmgMul);
+          flashRifle(b.mesh.userData.parts.gun);
           SND.shoot();
           b.fireCd = b.st.cd / b.rate * (0.9 + Math.random() * 0.4);
         }
@@ -1744,6 +2070,7 @@
               if (ui('banner-t').textContent !== String(n)) { ui('banner-t').textContent = String(n); ui('banner-s').textContent = ''; SND.tick(); }
             } else {
               duel.phase = 'FIGHT'; duel.t = 0; b.reactT = b.react;
+              if (b.charId >= 0) showBubble(b.mesh, randomEmote(b.charId).t, { x: 0, y: 3.95, z: 0 }, 2.0);
               setBanner('TŰZ!', '', '#EF4444');
             }
           }
@@ -1765,7 +2092,7 @@
             else playerWon = rp > rb;
           }
           if (over) {
-            duel.phase = 'OUTRO'; duel.t = 0; duel.fire = false;
+            duel.phase = 'OUTRO'; duel.t = 0; clearFire();
             duel.playerWon = playerWon;
             duel.attackerWon = playerWon ? p.isAtk : b.isAtk;
             const w = playerWon ? p : b;
@@ -1821,28 +2148,33 @@
       }
 
       canvas.addEventListener('pointerdown', e => {
-        if (mode === 'CHESS') { ptr.down = true; ptr.x = e.clientX; ptr.y = e.clientY; ptr.moved = 0; ptr.button = e.button; }
-        else if (mode === 'DUEL') {
+        if (mode === 'CHESS') {
+          if (ptr.id !== null) return;                       // sakk módban csak az első ujj/egér számít
+          ptr.id = e.pointerId; ptr.down = true; ptr.x = e.clientX; ptr.y = e.clientY; ptr.moved = 0; ptr.button = e.button;
+        } else if (mode === 'DUEL') {
           if (e.pointerType === 'touch') {
-            if (e.clientX > window.innerWidth * 0.35 && ptr.id === null) { ptr.id = e.pointerId; ptr.x = e.clientX; ptr.y = e.clientY; }
+            // Minden új ujj azonnal lő, és a mozgatásával célozni is lehet; az ujjak egymástól függetlenek.
+            touchIds.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            syncFire();
           } else if (e.button === 0) {
-            duel.fire = duel.phase === 'FIGHT';
+            fireSrc.mouse = true; syncFire();
             if (!locked) { lockPointer(); ptr.down = true; ptr.x = e.clientX; ptr.y = e.clientY; }
           }
         }
       });
       window.addEventListener('pointermove', e => {
-        if (mode === 'CHESS' && ptr.down) {
+        if (mode === 'CHESS' && ptr.down && e.pointerId === ptr.id) {
           const dx = e.clientX - ptr.x, dy = e.clientY - ptr.y;
           ptr.moved += Math.abs(dx) + Math.abs(dy);
           if (ptr.moved > 8) { orbit.yaw -= dx * 0.006; orbit.pitch = clamp(orbit.pitch + dy * 0.004, 0.35, 1.3); }
           ptr.x = e.clientX; ptr.y = e.clientY;
         } else if (mode === 'DUEL') {
           if (e.pointerType === 'touch') {
-            if (e.pointerId === ptr.id) {
-              duel.yaw -= (e.clientX - ptr.x) * 0.005;
-              duel.pitch = clamp(duel.pitch - (e.clientY - ptr.y) * 0.005, -1.2, 1.2);
-              ptr.x = e.clientX; ptr.y = e.clientY;
+            const t = touchIds.get(e.pointerId);
+            if (t) {
+              duel.yaw -= (e.clientX - t.x) * 0.005;
+              duel.pitch = clamp(duel.pitch - (e.clientY - t.y) * 0.005, -1.2, 1.2);
+              t.x = e.clientX; t.y = e.clientY;
             }
           } else if (locked) {
             duel.yaw -= e.movementX * 0.0024;
@@ -1854,15 +2186,17 @@
           }
         }
       });
-      window.addEventListener('pointerup', e => {
-        if (mode === 'CHESS' && ptr.down) {
-          ptr.down = false;
-          if (ptr.moved <= 8 && ptr.button === 0) pickAt(e.clientX, e.clientY);
-        } else if (mode === 'DUEL') {
-          if (e.pointerType === 'touch') { if (e.pointerId === ptr.id) ptr.id = null; }
-          else { ptr.down = false; if (e.button === 0) duel.fire = false; }
-        }
-      });
+      const pointerEnd = e => {
+        if (touchIds.has(e.pointerId)) { touchIds.delete(e.pointerId); syncFire(); }
+        if (e.pointerType !== 'touch' && e.button === 0 && fireSrc.mouse) { fireSrc.mouse = false; syncFire(); }
+        if (mode !== 'DUEL' && ptr.down && e.pointerId === ptr.id) {
+          ptr.down = false; ptr.id = null;
+          if (e.type === 'pointerup' && mode === 'CHESS' && ptr.moved <= 8 && ptr.button === 0) pickAt(e.clientX, e.clientY);
+        } else if (e.pointerId === ptr.id) { ptr.down = false; ptr.id = null; }
+        if (e.pointerType !== 'touch') ptr.down = false;
+      };
+      window.addEventListener('pointerup', pointerEnd);
+      window.addEventListener('pointercancel', pointerEnd);
       window.addEventListener('contextmenu', e => e.preventDefault());
       canvas.addEventListener('wheel', e => {
         if (mode !== 'CHESS' && mode !== 'MENU') return;
@@ -1876,11 +2210,11 @@
           if (e.code === 'KeyR') resetCamera();
           if (e.code === 'Escape') clearSelection();
         } else if (mode === 'DUEL' && e.code === 'Space' && duel.phase === 'FIGHT' && camera.position.y <= EYE_HEIGHT + 0.01) {
-          duel.velY = 7.6;
+          duel.velY = 7.6; SND.jump();
         }
       });
       window.addEventListener('keyup', e => { keys[e.code] = false; });
-      window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; duel.fire = false; });
+      window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; clearFire(); });
 
       // Érintős joystick és gombok
       const joyZone = ui('joystick-zone'), joyKnob = ui('joystick-knob');
@@ -1896,13 +2230,18 @@
       const joyEnd = e => { for (const t of e.changedTouches) if (t.identifier === joyId) { joyId = null; joyKnob.style.transform = 'translate(0,0)'; touchMove.x = 0; touchMove.z = 0; } };
       joyZone.addEventListener('touchend', joyEnd);
       joyZone.addEventListener('touchcancel', joyEnd);
-      ui('t-fire').addEventListener('touchstart', e => { e.preventDefault(); duel.fire = duel.phase === 'FIGHT'; }, { passive: false });
-      ui('t-fire').addEventListener('touchend', () => { duel.fire = false; });
-      ui('t-fire').addEventListener('touchcancel', () => { duel.fire = false; });
+      ui('t-fire').addEventListener('touchstart', e => { e.preventDefault(); fireSrc.btn = true; syncFire(); }, { passive: false });
+      ui('t-fire').addEventListener('touchend', e => { e.preventDefault(); fireSrc.btn = false; syncFire(); }, { passive: false });
+      ui('t-fire').addEventListener('touchcancel', () => { fireSrc.btn = false; syncFire(); });
       ui('t-jump').addEventListener('touchstart', e => {
         e.preventDefault();
-        if (mode === 'DUEL' && duel.phase === 'FIGHT' && camera.position.y <= EYE_HEIGHT + 0.01) duel.velY = 7.6;
+        if (mode === 'DUEL' && duel.phase === 'FIGHT' && camera.position.y <= EYE_HEIGHT + 0.01) { duel.velY = 7.6; SND.jump(); }
       }, { passive: false });
+
+      // 🔊/🔇 gomb
+      ui('snd-btn').addEventListener('click', () => { getAudio(); setSound(!soundOn); if (soundOn) SND.tick(); });
+      ['touchstart', 'touchend', 'pointerdown'].forEach(t => ui('snd-btn').addEventListener(t, e => e.stopPropagation()));
+      setSound(soundOn);
 
       // ===== MENÜ, ÚJ JÁTÉK =====
       function selectSide(s) {
@@ -1925,6 +2264,7 @@
         game.ids = initIds();
         game.captured = [[], []];
         game.lastMove = null;
+        setLastMove(null); promoMove = null; closePromo();
         game.selected = -1; game.moves = [];
         for (let sq = 0; sq < 64; sq++) removePieceMesh(sq);
         syncPieces(game.state);
@@ -1965,6 +2305,7 @@
         updateTweens(dt);
         if (mode === 'MENU') { orbit.yaw += dt * 0.07; updateChessCamera(); }
         else if (mode === 'CHESS') updateChessCamera();
+        if (mode === 'CHESS' || mode === 'MENU') updateIdleEmotes(dt);
         else if (mode === 'DUEL') updateDuel(dt);
         renderer.render(scene, camera);
       }
