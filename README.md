@@ -39,8 +39,58 @@ Szabályos sakk a bot ellen (sáncolás, en passant, gyalogátváltozás, matt, 
 * **Bot:** Taktikus és Nagymester szinten mindig Királynőt választ, Újonc szinten néha Huszárt vagy Bástyát.
 * **Algebrai lépéskijelzés** a felső sávban (pl. `Utolsó lépés: e2 → e4`; ütésnél `×`, promóciónál a kapott bábu neve, elbukott párbajnál `✗`). Mobilon a sáv teljes szélességű, alatta egymás mellett áll a két veszteség-panel, így semmi nem fedi egymást.
 
+## Föld alatti harctér
+A párbaj nem a felszínen zajlik, hanem a sakktábla alatt, egy zárt föld alatti csarnokban (`undergroundArena`). A padló `y = -11`, a mennyezet `y = -2` (a tartógerendák alja), a csarnok 32×32 egység.
+- **Sakk módban a csarnok láthatatlan**, a felszíni talaj és a tábla takarja.
+- **Párbaj indulásakor** a csarnok megjelenik, a párbaj végén (vagy Főmenüben) újra eltűnik.
+- A csarnokot pontlámpák világítják meg, a napfény nem éri (csak árnyék).
+- **4 fedezék-elrendezés**, véletlenszerűen, egymás utáni ismétlés nélkül:
+  1. **Bunker** – zárt, U-alakú fal, résekkel.
+  2. **Raktárcsarnok** – ládák sorban, középen oszlop.
+  3. **Rámpás gyakorlótér** – lépcsős blokkok és magas torony (a rámpák csak látványos lejtők, nem járhatók).
+  4. **Oszlopcsarnok** – teljes magasságú oszlopok rácsban.
+- A határoló falak és az oszlopok ütköznek, takarnak és lövedéket fognak fel. A bot 35% HP alatt fedezéket keres a bejárt elrendezésben.
+
 ## Szünet
-`ESC` vagy `P` megállítja a játékot (`P` újra megnyomva folytatja); párbajban az `ESC` miatt megszűnő pointer lock is szünetet vált ki. Szünet alatt az időlépés 0, így megáll a párbaj visszaszámlálója, a bot mozgása és lövései, a lövedékek, az animációk, az effektek és a sakkbot gondolkodása is, a hangok pedig felfüggesztődnek. A sötét **SZÜNET** panelen a **Folytatás** újraindítja a játékot (párbajban visszakéri a pointer lockot), a **Főmenü** megszakítja a futó játékot.
+A **⏸ Szünet** gomb a sakk-HUD-on és a párbaj-HUD tetején látható (mobilon és PC-n is). `ESC` vagy `P` szintén megállítja a játékot; szünetben mindkettő folytatja. Párbajban bármely fázisban (visszaszámlálás, harc, kimenetel, emote) a pointer lock megszűnése (pl. ESC) automatikusan szünetet vált ki. Szünet alatt a kurzor szabad, a `#lock-hint` nem látszik, és minden megáll: a sakkbot gondolkodása, a párbaj visszaszámlálója, a bot mozgása és lövései, a lövedékek, animációk, effektek és a hangok. A sötét **SZÜNET** panelen a **Folytatás** újraindítja a játékot (visszakéri a pointer lockot és a hangot), a **Főmenü** megszakítja a futó játékot. Főmenübe lépéskor, új játék és párbaj indításakor a szünet állapota alaphelyzetbe áll.
+
+## Kontroller (Gamepad API)
+A kontroller automatikusan csatlakozik (a csatlakozáskor **🎮 Kontroller csatlakoztatva** felirat jelenik meg). Minden képkockában olvasva, a Beállítások holtzónája és kontroller-érzékenysége szerint.
+
+**Sakk:**
+- Bal kar / D-Pad: kék 3D kijelölő mozgatása a mezőkön (kamera-relatív, tartásnál ismétlődik).
+- `A`: bábu kijelölése, illetve lépés a kijelölt mezőre; gyalogátváltozásnál a kiemelt típus választása.
+- `B`: kijelölés törlése, illetve *Mégse* a gyalogátváltozásnál.
+- Jobb kar: kamera forgatása; `LB` / `RB`: zoom; `Y`: kamera-reset.
+
+**Párbaj:**
+- Bal kar: mozgás és oldalazás; jobb kar: célzás.
+- `R2/RT` vagy `A`: lövés; `B` vagy `X`: ugrás; `L3` vagy `LB`: futás.
+- **Auto-Aim** (Beállítások, alapból BE): kontrolleres célzásnál lágy célsegítés a ±30°-os kúpban lévő, nem takart ellenfél felé. Egérnél és érintésnél nincs rásegítés.
+
+**Szünet:** `Start` szünetet vált sakkban és párbajban is; szünetben `A` vagy `Start` folytat.
+
+## 3D fejek és arcok
+Minden szereplő (32 karakter) valódi 3D fejet kap (`THREE.Group`, `build3DHead`), a lapos arcképek a 3D térből kikerültek. A 2D portrék továbbra is a HUD-on (`#fl-face`, `#fr-face`) látszanak.
+- **Fej:** bőrszínű gömb-koponya, két 3D fül, fehér szemgolyók sötét pupillákkal, karakterenként eltérő szögű és vastagságú szemöldökök, kiemelkedő orr.
+- **Száj:** többféle forma (mosoly, vigyor, nyitott száj, lapos vonal). Lövéskor a bot nyitott szájjal lő, találatkor lapos vonalra vált, emote közben vigyorog vagy kiabál.
+- **Haj és szőrzet:** karakterenként változó frizura (rövid, oldalt fésült, göndör, kontyos, hosszú, borotvált), bajusz vagy szakáll, esetenként szemüvegkeret.
+- **Szerepek:** a bástyák vonatvezetői sapkát viselnek (a tábor színű szalaggal), a királyok 3D aranykoronát. A lovas bábu lovasa emberi fej.
+- A bábuk és a párbajozó karakterek is ugyanazt a fejet használják.
+
+## Beállítások
+A főmenü és a szünet panel **⚙ Beállítások** gombjával érhető el. A beállítások a böngészőben (`localStorage`) mentődnek:
+- **Hangerő** (alapértelmezés 80%): a főerősítés azonnal változik.
+- **Egér / érintés érzékenység** (alap 1.00×): a nézés sebessége (érintés, egér).
+- **Kontroller érzékenység** (alap 1.00×): a jobb kar célzási sebessége.
+- **Kontroller holtzóna** (alap 15%, tartomány 5–35%).
+- **Auto-Aim** (alap BE): a kontroller/nyilas célsegítés ki- és bekapcsolása.
+- **Háttérépület** (alap Országház): az Iskolaépület-váltás előkészítve; jelenleg csak az Országház modell érhető el.
+- **Grafikai minőség** (alap Magas): Alacsony / Közepes / Magas – árnyékok be/ki és felbontás, a szikra- és szilánkszám csökkentése.
+- **Alapértékek** gomb visszaállítja a fenti értékeket.
+
+### Irányítás súgó
+A Beállítások panel alján három rész: **Mobil**, **Egér + billentyűzet** és **Kontroller / Smart TV távirányító** – a legfontosabb gombkiosztás eszközönként.
 
 ## Irányítás
 | Eszköz | Sakk | Párbaj |
