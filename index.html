@@ -62,6 +62,7 @@
     #btn-pause-duel { position: absolute; top: 54px; left: 50%; transform: translateX(-50%); pointer-events: auto; z-index: 30; min-height: 40px; }
     #btn-pause { min-height: 40px; }
     .pad-focus { outline: 3px solid #38bdf8 !important; outline-offset: 3px; }
+    @media (hover: none), (pointer: coarse) { #lock-hint { display: none !important; } }   /* érintés / mobil: nincs egérzár, a tipp nem takarhatja a képernyőt */
     #settings-screen { z-index: 100; pointer-events: auto; align-items: flex-start; }
     #settings-screen .card { max-width: 560px; }
     #settings-screen h2 { font-size: 24px; margin-bottom: 12px; text-align: center; }
@@ -248,7 +249,8 @@
       <p>A játék áll. <b>P</b>: folytatás.</p>
       <button class="big-btn" id="btn-resume" type="button">▶ Folytatás</button>
       <button class="mini-btn" id="btn-settings-pause" type="button">⚙ Beállítások</button>
-      <button class="mini-btn" id="btn-pause-menu" type="button">⌂ Főmenü</button>
+      <button class="mini-btn" id="btn-restart" type="button">↻ Újraindítás</button>
+      <button class="mini-btn" id="btn-pause-menu" type="button">⌂ Kilépés a főmenübe</button>
     </div>
   </div>
 
@@ -260,7 +262,7 @@
       <div class="set-row"><label for="set-pad">Kontroller érzékenység (jobb kar)</label><input type="range" id="set-pad" min="30" max="200" step="5"><span class="val" id="set-pad-val"></span></div>
       <div class="set-row"><label for="set-deadzone">Kontroller holtzóna</label><input type="range" id="set-deadzone" min="5" max="35" step="1"><span class="val" id="set-deadzone-val"></span></div>
       <div class="set-row two"><label for="set-autoaim">Auto-Aim (nyilak / kontroller)</label><button type="button" id="set-autoaim">BE</button></div>
-      <div class="set-row two"><label for="set-building">Háttérépület</label><select id="set-building"><option value="parliament">Országház</option><option value="school">Iskolaépület (előkészítve)</option></select></div>
+      <div class="set-row two"><label for="set-building">Háttérépület</label><select id="set-building"><option value="parliament">Országház</option><option value="school">Iskolaépület</option><option value="both">Mindkettő (kombinált)</option></select></div>
       <div class="set-row two"><label for="set-quality">Grafikai minőség</label><select id="set-quality"><option value="low">Alacsony</option><option value="medium">Közepes</option><option value="high">Magas</option></select></div>
       <h3>🎮 Irányítás súgó</h3>
       <div class="help-box">
@@ -269,7 +271,7 @@
         <p style="margin-top:8px"><b>🖱 Egér + billentyűzet</b></p>
         <ul><li>Sakk: bal klikk = választás, jobb gomb/húzás = kamera, görgő = nagyítás, <b>R</b> = kamera-reset.</li><li>Párbaj: <b>W A S D</b> mozgás, egér célzás, <b>bal gomb vagy F</b> lövés, <b>Shift</b> futás, <b>Space</b> ugrás.</li><li><b>ESC</b> vagy <b>P</b> = szünet / folytatás.</li></ul>
         <p style="margin-top:8px"><b>🎮 Kontroller / Smart TV távirányító</b></p>
-        <ul><li>Sakk: bal kar / D-Pad = kék kijelölő mozgatása, <b>A</b> = kijelölés / lépés, <b>B</b> = mégse, jobb kar = kamera, <b>LB / RB</b> = zoom, <b>Y</b> = kamera-reset.</li><li>Párbaj: bal kar = mozgás, jobb kar = célzás, <b>R2 / RT / A</b> = lövés, <b>B / X</b> = ugrás, <b>L3 / LB</b> = futás.</li><li><b>Start</b> = szünet / folytatás.</li><li>Távirányító / nyilak: ↑↓ mozgás, ←→ fordulás, <b>Enter / OK</b> = lövés, <b>Space / 0</b> = ugrás. Auto-Aim segít a célzásban.</li></ul>
+        <ul><li>Sakk: bal kar / D-Pad = kék kijelölő mozgatása, <b>A</b> = kijelölés / lépés, <b>B</b> = mégse, jobb kar = kamera, <b>LB / RB</b> = zoom, <b>Y</b> = kamera-reset.</li><li>Párbaj: bal kar = mozgás, jobb kar = célzás, <b>A</b> = ugrás, <b>X / RT / RB</b> = lövés, <b>LT</b> = célzás (ADS), <b>L3</b> = futás.</li><li><b>Start</b> = szünet / folytatás.</li><li>Távirányító / nyilak: ↑↓ mozgás, ←→ fordulás, <b>Enter / OK</b> = lövés, <b>Space / 0</b> = ugrás. Auto-Aim segít a célzásban.</li></ul>
       </div>
       <div class="btn-row"><button class="mini-btn" id="btn-settings-reset" type="button">↺ Alapértékek</button><button class="big-btn" id="btn-settings-close" type="button">Kész</button></div>
     </div>
@@ -584,6 +586,346 @@
       // ===== ENGINE END =====
 
 
+
+      // ===== KITALÁLT SZEREPLŐK ÉS PROCEDURÁLIS ARCOK =====
+      // Index: 0-7 alapsor (a..h), 8-15 gyalogok (a..h). id = szín * 16 + index
+      const CHARS = [
+        [ // Fidesz tábor
+          { n: 'Mozdonyi Jenő', train: true }, { n: 'Lovász Péter' }, { n: 'Fényes Kinga', f: true }, { n: 'Szalai Réka', f: true },
+          { n: 'Dorogi Lajos' }, { n: 'Hegyi Gergő' }, { n: 'Patkós Máté' }, { n: 'Sínai Kálmán' },
+          { n: 'Alma Alpár' }, { n: 'Borsos Bálint' }, { n: 'Csősz Tamás' }, { n: 'Dobos Antal' },
+          { n: 'Eper Eszter', f: true }, { n: 'Fűzi Alexandra', f: true }, { n: 'Gyöngyös Zsolt' }, { n: 'Hajdú György' }
+        ],
+        [ // Tisza Párt tábor
+          { n: 'Vasúti Dávid', train: true }, { n: 'Romhányi Romulusz' }, { n: 'Ligeti Ágnes', f: true }, { n: 'Lombos Anita', f: true },
+          { n: 'Vízi Pál' }, { n: 'Réti Márk' }, { n: 'Nagy Elemér' }, { n: 'Pálya Gábor' },
+          { n: 'Tavasz Zoltán' }, { n: 'Bokor Andrea', f: true }, { n: 'Csermely Szabolcs' }, { n: 'Domb Zsolt' },
+          { n: 'Erdei László' }, { n: 'Forrás Márton' }, { n: 'Gyep Zoltán' }, { n: 'Hárs Viktória', f: true }
+        ]
+      ];
+      const charOf = id => (id >= 0 ? CHARS[id >> 4][id & 15] : null);
+      function initIds() {
+        const ids = new Array(64).fill(-1);
+        for (let c = 0; c < 8; c++) {
+          ids[c] = c; ids[8 + c] = 8 + c;                    // Fidesz (világos)
+          ids[56 + c] = 16 + c; ids[48 + c] = 16 + 8 + c;    // Tisza Párt (sötét)
+        }
+        return ids;
+      }
+
+      function mulberry(a) {
+        return function () {
+          a |= 0; a = (a + 0x6D2B79F5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      const faceCanvasCache = {};
+      const faceTexCache = {};
+      function getFaceCanvas(id) {
+        if (faceCanvasCache[id]) return faceCanvasCache[id];
+        const side = id >> 4, k = id & 15, ch = CHARS[side][k];
+        const L = charLook(id);                              // ugyanaz a jellemző-forrás, mint a 3D fejnél (character-heads.js)
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 256;
+        const ctx = c.getContext('2d');
+        const skin = L.skin;
+        const hairCol = L.hair;
+        const rx = 56 + (L.width - 0.92) / 0.13 * 12;
+        const female = !!ch.f;
+        const style = L.style;
+        ctx.save();
+        ctx.beginPath(); ctx.arc(128, 128, 124, 0, Math.PI * 2); ctx.clip();
+        const bg = ctx.createLinearGradient(0, 0, 0, 256);
+        bg.addColorStop(0, side === 0 ? '#fde7c8' : '#d6f7e0');
+        bg.addColorStop(1, side === 0 ? '#f4a95b' : '#6fd39a');
+        ctx.fillStyle = bg; ctx.fillRect(0, 0, 256, 256);
+        // váll + zakó + ing + nyakkendő
+        ctx.fillStyle = side === 0 ? '#b45309' : '#14532d';
+        ctx.beginPath(); ctx.ellipse(128, 268, 112, 66, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath(); ctx.moveTo(104, 206); ctx.lineTo(152, 206); ctx.lineTo(128, 256); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = skin; ctx.fillRect(110, 170, 36, 44);
+        if (!female) { ctx.fillStyle = side === 0 ? '#f8fafc' : '#facc15'; ctx.beginPath(); ctx.moveTo(122, 214); ctx.lineTo(134, 214); ctx.lineTo(138, 256); ctx.lineTo(128, 262); ctx.lineTo(118, 256); ctx.closePath(); ctx.fill(); }
+        // hosszú haj hátul
+        if (style === 'long') { ctx.fillStyle = hairCol; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(52, 50, 152, 170, 40) : ctx.rect(52, 50, 152, 170); ctx.fill(); }
+        // fülek
+        ctx.fillStyle = skin;
+        ctx.beginPath(); ctx.arc(128 - rx - 2, 126, 13, 0, Math.PI * 2); ctx.arc(128 + rx + 2, 126, 13, 0, Math.PI * 2); ctx.fill();
+        // arc
+        ctx.beginPath(); ctx.ellipse(128, 122, rx, 74, 0, 0, Math.PI * 2); ctx.fill();
+        // haj elől
+        ctx.fillStyle = hairCol;
+        const cap = (h) => { ctx.beginPath(); ctx.ellipse(128, 94, rx + 6, h, 0, Math.PI, 0); ctx.fill(); };
+        if (style === 'short') { cap(58); }
+        else if (style === 'buzz') { ctx.globalAlpha = 0.55; cap(52); ctx.globalAlpha = 1; }
+        else if (style === 'side') { cap(60); ctx.beginPath(); ctx.moveTo(70, 90); ctx.quadraticCurveTo(128, 40, 190, 96); ctx.lineTo(186, 70); ctx.quadraticCurveTo(128, 20, 72, 70); ctx.fill(); }
+        else if (style === 'long') { cap(60); }
+        else if (style === 'bun') { cap(56); ctx.beginPath(); ctx.arc(128, 32, 26, 0, Math.PI * 2); ctx.fill(); }
+        else if (style === 'curly') { for (let i = 0; i < 11; i++) { const a = Math.PI + (i / 10) * Math.PI; ctx.beginPath(); ctx.arc(128 + Math.cos(a) * (rx + 4), 94 + Math.sin(a) * 58, 17, 0, Math.PI * 2); ctx.fill(); } cap(46); }
+        else if (style === 'bald') { ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.ellipse(104, 62, 16, 8, -0.5, 0, Math.PI * 2); ctx.fill(); }
+        // arcpír
+        ctx.fillStyle = 'rgba(235,110,110,0.28)';
+        ctx.beginPath(); ctx.arc(92, 148, 12, 0, Math.PI * 2); ctx.arc(164, 148, 12, 0, Math.PI * 2); ctx.fill();
+        // szem + szemöldök
+        const eyeCol = L.eye;
+        const browTilt = L.brow * 14;
+        [104, 152].forEach((x, i) => {
+          ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(x, 118, 14, 10, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = eyeCol; ctx.beginPath(); ctx.arc(x + (i ? -1 : 1), 119, 6, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(x + (i ? -1 : 1), 119, 2.6, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = female ? '#111' : hairCol; ctx.lineWidth = female ? 4 : 6; ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(x - 15, 98 + (i ? -browTilt : browTilt)); ctx.lineTo(x + 15, 98 + (i ? browTilt : -browTilt)); ctx.stroke();
+        });
+        // orr
+        ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(128, 122); ctx.quadraticCurveTo(118, 152, 130, 156); ctx.stroke();
+        // szakáll / bajusz (férfiak)
+        const facial = L.facial === 'mustache' ? 'stache' : L.facial;
+        ctx.fillStyle = hairCol;
+        if (facial === 'beard') { ctx.beginPath(); ctx.ellipse(128, 150, rx - 2, 66, 0, 0.05 * Math.PI, 0.95 * Math.PI); ctx.fill(); ctx.fillStyle = skin; ctx.beginPath(); ctx.ellipse(128, 170, 24, 12, 0, 0, Math.PI * 2); ctx.fill(); }
+        if (facial === 'stache' || facial === 'beard') { ctx.fillStyle = hairCol; ctx.beginPath(); ctx.ellipse(116, 164, 17, 7, 0.25, 0, Math.PI * 2); ctx.ellipse(140, 164, 17, 7, -0.25, 0, Math.PI * 2); ctx.fill(); }
+        if (facial === 'stubble') { ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(128, 150, rx - 4, 62, 0, 0.1 * Math.PI, 0.9 * Math.PI); ctx.fill(); }
+        // száj
+        const mood = L.mood;
+        ctx.strokeStyle = female ? '#be123c' : '#7f1d1d'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+        ctx.beginPath();
+        if (mood === 0) { ctx.arc(128, 168, 22, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke(); }
+        else if (mood === 1) { ctx.moveTo(110, 176); ctx.quadraticCurveTo(128, 186, 146, 176); ctx.stroke(); }
+        else { ctx.fillStyle = '#7f1d1d'; ctx.ellipse(128, 176, 14, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(118, 169, 20, 4); }
+        // szemüveg
+        if (L.glasses) {
+          ctx.strokeStyle = '#111827'; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.arc(104, 118, 19, 0, Math.PI * 2); ctx.moveTo(171, 118); ctx.arc(152, 118, 19, 0, Math.PI * 2);
+          ctx.moveTo(123, 116); ctx.lineTo(133, 116); ctx.stroke();
+        }
+        // mozdonyvezetői sapka
+        if (ch.train) {
+          ctx.fillStyle = '#1e3a8a'; ctx.beginPath(); ctx.ellipse(128, 70, 66, 34, 0, Math.PI, 0); ctx.fill();
+          ctx.fillStyle = '#dc2626'; ctx.fillRect(62, 66, 132, 9);
+          ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.ellipse(128, 77, 74, 9, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(128, 58, 6, 0, Math.PI * 2); ctx.fill();
+        }
+        // korona (király) / diadém (vezér)
+        if (k === 4) {
+          ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.moveTo(78, 58); ctx.lineTo(88, 22); ctx.lineTo(108, 46); ctx.lineTo(128, 14); ctx.lineTo(148, 46); ctx.lineTo(168, 22); ctx.lineTo(178, 58); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(128, 40, 6, 0, Math.PI * 2); ctx.fill();
+        } else if (k === 3) {
+          ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.moveTo(90, 56); ctx.lineTo(102, 30); ctx.lineTo(128, 46); ctx.lineTo(154, 30); ctx.lineTo(166, 56); ctx.closePath(); ctx.fill();
+        }
+        ctx.restore();
+        ctx.strokeStyle = side === 0 ? '#FF6900' : '#23B472'; ctx.lineWidth = 10;
+        ctx.beginPath(); ctx.arc(128, 128, 122, 0, Math.PI * 2); ctx.stroke();
+        return (faceCanvasCache[id] = c);
+      }
+      function getFaceTex(id) {
+        return faceTexCache[id] || (faceTexCache[id] = new THREE.CanvasTexture(getFaceCanvas(id)));
+      }
+      function drawFaceTo(canvasEl, id) {
+        const ctx = canvasEl.getContext('2d');
+        ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+        ctx.drawImage(getFaceCanvas(id), 0, 0, canvasEl.width, canvasEl.height);
+      }
+
+
+      // ===== KARAKTER-FEJEK (character-heads.js) =====
+      // 1) charLook(id): EGYETLEN forrás a szereplő külsejéhez (bőr, haj, szemszín, szemüveg, szőrzet, hangulat).
+      //    A 2D HUD-portré (roster.js getFaceCanvas) és a 3D fej (build3DHead) ugyanezt olvassa, így a karakter mindenhol ugyanolyan.
+      // 2) build3DHead(id, side, pieceType): a 3D fej bábura és párbajozóra. A fej illesztése (HEAD_FIT) a bábu törzsének tetejéhez igazodik.
+      // 3) Fejlövés: a fej külön gömb-hitbox (HEADSHOT.radius), a párbajban a lövedék-útvonalat tesztelik vele (segSphereHit).
+      const LOOK_CACHE = {};
+      function charLook(charId) {
+        if (LOOK_CACHE[charId]) return LOOK_CACHE[charId];
+        const ch = charOf(charId) || {}, rnd = mulberry(charId * 7919 + 13);
+        const pick = arr => arr[Math.floor(rnd() * arr.length)];
+        const female = !!ch.f;
+        return (LOOK_CACHE[charId] = {
+          female, train: !!ch.train,
+          skin: pick(['#f6d3b3', '#efc09a', '#e0a97c', '#c98f63', '#a86b45', '#8a5535']),
+          hair: pick(['#1a1411', '#2b1d14', '#4a2f1b', '#6b4a2b', '#8a6a3a', '#b8864b', '#9ca3af', '#d1d5db', '#7c2d12']),
+          eye: pick(['#1f2937', '#3f6212', '#1e40af', '#78350f']),          // szemszín (3D íriszben és a HUD-portrén is)
+          style: female ? pick(['long', 'bun', 'curly', 'side']) : pick(['short', 'side', 'bald', 'buzz', 'curly', 'short']),
+          facial: female ? 'none' : pick(['none', 'none', 'mustache', 'beard', 'stubble']),
+          glasses: rnd() < 0.3,
+          brow: (rnd() - 0.5) * 0.7,         // szemöldök dőlése (rad)
+          browH: 0.7 + rnd() * 0.8,          // szemöldök vastagsága
+          eyeS: 0.85 + rnd() * 0.3,          // szemgolyó mérete
+          earH: 0.8 + rnd() * 0.45,          // fül magassága
+          noseS: 0.8 + rnd() * 0.5,          // orr mérete
+          width: 0.92 + rnd() * 0.13,        // arc szélessége (3D: x-skála; 2D: rx)
+          mood: Math.floor(rnd() * 3)        // 0 mosoly, 1 lapos, 2 nyitott száj
+        });
+      }
+
+      // Fej-illesztés bábunként: a fej középpontja (y), mérete (s) és z-eltolása. A fej alja a törzs tetejébe süllyed kissé (nyak).
+      // A "top" a törzs felső pereme (lathe-profil); a "contact" a fej alsó pontja, amit a fit-ellenőrző ellenőriz (-0.1..+0.05 közötti rés/süllyedés).
+      const HEAD_FIT = {
+        1: { y: 1.85, s: 0.42, z: 0 },      // gyalog: törzs teteje 1.5
+        2: { y: 3.12, s: 0.34, z: 0.18 },   // huszár: a ló fejének tetején (2.76)
+        3: { y: 2.58, s: 0.42, z: 0 },      // futó: törzs teteje 2.15
+        4: { y: 3.06, s: 0.36, z: 0 },      // bástya: törzs teteje 2.7 (a párkányok között)
+        5: { y: 3.1, s: 0.45, z: 0 },       // vezér: törzs teteje 2.7
+        6: { y: 3.4, s: 0.45, z: 0 }        // király: törzs teteje 3.0
+      };
+      // Fejlövés: a fej gömbje a fej középpontja köré, a találat extra sebzést (mult) és külön visszajelzést ad
+      const HEADSHOT = { radius: 0.3, mult: 1.6 };
+      // a fej középpontja a harcosnál: a törzs gyökeréhez képest a P.head magassága (1.85)
+      const FIGHTER_HEAD_Y = 1.85;
+
+      // Igaz, ha a lövedék egyenese a gömb (fej) sugarán belül halad el. A törzs-henger szélesebb a fejnél, ezért
+      // a szemből érkező lövést a henger előbb éri, mint a gömb; ezt a léptetéstől független geometria oldja meg.
+      function lineNearPoint(a, dir, c, r) {
+        const L = Math.hypot(dir.x, dir.y, dir.z) || 1;
+        const ux = dir.x / L, uy = dir.y / L, uz = dir.z / L;
+        const dx = c.x - a.x, dy = c.y - a.y, dz = c.z - a.z;
+        const along = dx * ux + dy * uy + dz * uz;
+        const px = dx - ux * along, py = dy - uy * along, pz = dz - uz * along;
+        return px * px + py * py + pz * pz <= r * r;
+      }
+      // Szakasz–gömb metszés. Visszaad egy t ∈ [0,1] paramétert (az első találat), vagy −1-et.
+      function segSphereHit(a, b, c, r) {
+        const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+        const fx = a.x - c.x, fy = a.y - c.y, fz = a.z - c.z;
+        const A = dx * dx + dy * dy + dz * dz;
+        const B = 2 * (fx * dx + fy * dy + fz * dz);
+        const C = fx * fx + fy * fy + fz * fz - r * r;
+        if (A < 1e-12) return C <= 0 ? 0 : -1;
+        const disc = B * B - 4 * A * C;
+        if (disc < 0) return -1;
+        const t = (-B - Math.sqrt(disc)) / (2 * A);
+        if (t < 0) return C <= 0 ? 0 : -1;   // már a gömbön belül indult
+        return t <= 1 ? t : -1;
+      }
+
+      // ===== VALÓDI 3D FEJEK (THREE.Group) – minden szereplőnek, bábuknak és párbajozóknak =====
+      // A fej lokális egységekben épül (a gömb sugara 1); a hívó skálázza. A fej +z irányba néz.
+      const HEAD_GEO = {};
+      function hg(key, fn) { return HEAD_GEO[key] || (HEAD_GEO[key] = fn()); }
+      const HEAD_MATS = {}, BAND_MATS = [];
+      const GOLD_MAT = new THREE.MeshStandardMaterial({ color: 0xd4a017, metalness: 0.85, roughness: 0.28 });
+      const DARK_HAT_MAT = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.6 });
+      const GLASS_MAT = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.3, metalness: 0.4 });
+      const WHITE_MAT = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25 });
+      const PUPIL_MAT = new THREE.MeshStandardMaterial({ color: 0x0b0b0f, roughness: 0.3 });
+      const MOUTH_MAT = new THREE.MeshStandardMaterial({ color: 0x5b1a1a, roughness: 0.5 });
+      // a fej jellemzői: a charLook-ból (character-heads.js szerkezeti forrása, a 2D portré is ezt olvassa)
+      function headTraits(charId) { return charLook(charId); }
+      function headMats(charId) {
+        if (HEAD_MATS[charId]) return HEAD_MATS[charId];
+        const T = headTraits(charId);
+        return (HEAD_MATS[charId] = {
+          skin: new THREE.MeshStandardMaterial({ color: T.skin, roughness: 0.6 }),
+          hair: new THREE.MeshStandardMaterial({ color: T.hair, roughness: 0.7 }),
+          iris: new THREE.MeshStandardMaterial({ color: T.eye, roughness: 0.4 }),
+          stubble: new THREE.MeshStandardMaterial({ color: T.hair, roughness: 0.9, transparent: true, opacity: 0.4 })
+        });
+      }
+      function bandMat(side) {
+        return BAND_MATS[side] || (BAND_MATS[side] = new THREE.MeshStandardMaterial({ color: TEAMS[side].hex, roughness: 0.5 }));
+      }
+      function build3DHead(charId, side, pieceType) {
+        const T = headTraits(charId), M = headMats(charId);
+        const g = new THREE.Group();
+        const add = (geo, mat, x, y, z, sc, rot) => {
+          const m = new THREE.Mesh(geo, mat);
+          m.position.set(x, y, z);
+          if (sc) m.scale.set(sc[0], sc[1], sc[2]);
+          if (rot) m.rotation.set(rot[0] || 0, rot[1] || 0, rot[2] || 0);
+          m.castShadow = true;
+          g.add(m);
+          return m;
+        };
+        // koponya + fülek
+        add(hg('skull', () => new THREE.SphereGeometry(1, 24, 18)), M.skin, 0, 0, 0, [0.96, 1.05, 0.98]);
+        const earG = hg('ear', () => new THREE.SphereGeometry(0.24, 10, 8));
+        add(earG, M.skin, -0.98, 0.02, -0.02, [0.45, 0.8 * T.earH, 0.55]);
+        add(earG, M.skin, 0.98, 0.02, -0.02, [0.45, 0.8 * T.earH, 0.55]);
+        // szemek: fehér golyó + sötét pupilla
+        const eyeG = hg('eye', () => new THREE.SphereGeometry(0.2, 12, 10));
+        const pupG = hg('pupil', () => new THREE.SphereGeometry(0.055, 10, 8));
+        const irisG = hg('iris', () => new THREE.SphereGeometry(0.115, 10, 8));
+        [-0.36, 0.36].forEach(x => {
+          add(eyeG, WHITE_MAT, x, 0.2, 0.86, [T.eyeS, T.eyeS * 0.85, 0.5]);
+          add(irisG, M.iris, x, 0.2, 0.99);                 // szemszín: a jellemzőkből (ugyanaz, mint a HUD-portrén)
+          add(pupG, PUPIL_MAT, x, 0.2, 1.06);
+        });
+        // szemöldök (szögben, vastagon)
+        const browG = hg('brow', () => new THREE.BoxGeometry(0.42, 0.1, 0.12));
+        add(browG, M.hair, -0.36, 0.5, 0.92, [1, T.browH, 1], [0, 0, T.brow]);
+        add(browG, M.hair, 0.36, 0.5, 0.92, [1, T.browH, 1], [0, 0, -T.brow]);
+        // orr
+        add(hg('nose', () => new THREE.ConeGeometry(0.14, 0.36, 10)), M.skin, 0, -0.06, 1.0, [T.noseS, 1, T.noseS], [Math.PI / 2, 0, 0]);
+        // szájcsoport: több forma, animálható (setMode)
+        const mouth = new THREE.Group();
+        mouth.position.set(0, -0.3, T.facial === 'beard' ? 1.0 : 0.95);
+        g.add(mouth);
+        const mk = (geo, x, y, z, sc, rz) => {
+          const m = new THREE.Mesh(geo, MOUTH_MAT);
+          m.position.set(x, y, z); if (sc) m.scale.set(sc[0], sc[1], sc[2]); if (rz) m.rotation.z = rz;
+          mouth.add(m); return m;
+        };
+        const mouths = {
+          smile: mk(hg('smileArc', () => new THREE.TorusGeometry(0.22, 0.045, 6, 14, Math.PI)), 0, 0, 0, null, Math.PI),
+          grin: mk(hg('grinArc', () => new THREE.TorusGeometry(0.32, 0.05, 6, 16, Math.PI)), 0, 0.04, 0, null, Math.PI),
+          open: mk(hg('openO', () => new THREE.SphereGeometry(0.2, 12, 10)), 0, -0.06, 0, [1.1, 0.85, 0.35]),
+          flat: mk(hg('flatBar', () => new THREE.BoxGeometry(0.36, 0.05, 0.06)), 0, 0, 0)
+        };
+        // fül-, szem- és arcszőrzet-elemek
+        if (T.glasses) {
+          const gl = hg('glassRing', () => new THREE.TorusGeometry(0.2, 0.03, 6, 16));
+          add(gl, GLASS_MAT, -0.36, 0.22, 1.06); add(gl, GLASS_MAT, 0.36, 0.22, 1.06);
+          add(hg('bridge', () => new THREE.BoxGeometry(0.14, 0.03, 0.04)), GLASS_MAT, 0, 0.22, 1.06);
+        }
+        if (T.facial === 'mustache') add(hg('stache', () => new THREE.BoxGeometry(0.32, 0.08, 0.12)), M.hair, 0, -0.2, 1.0);
+        if (T.facial === 'beard') add(hg('beard', () => new THREE.SphereGeometry(1.02, 20, 14, 0, Math.PI * 2, Math.PI * 0.6, Math.PI * 0.4)), M.hair, 0, 0, 0, [0.98, 1, 0.98]);
+        if (T.facial === 'stubble') add(hg('stubble', () => new THREE.SphereGeometry(1.0, 20, 14, 0, Math.PI * 2, Math.PI * 0.62, Math.PI * 0.36)), M.stubble, 0, 0, 0, [0.99, 1, 0.99]);
+        // haj (a sapkás bábuknál/királyoknál rejtve)
+        const hair = new THREE.Group();
+        g.add(hair);
+        const hairCap = () => add(hg('cap', () => new THREE.SphereGeometry(1.06, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.36)), M.hair, 0, 0.05, 0, [1, 1, 1]);
+        if (T.style !== 'bald') {
+          const h = hairCap();
+          hair.add(h); g.remove(h); // a hajcsoportba tesszük
+          if (T.style === 'buzz') h.scale.set(0.98, 0.98, 0.98);
+          if (T.style === 'side') { const f = new THREE.Mesh(hg('fringe', () => new THREE.BoxGeometry(0.9, 0.3, 0.3)), M.hair); f.position.set(0.3, 0.6, 0.95); f.rotation.z = -0.4; hair.add(f); }
+          if (T.style === 'long') { const b = new THREE.Mesh(hg('longBack', () => new THREE.BoxGeometry(1.9, 1.5, 0.5)), M.hair); b.position.set(0, -0.45, -0.75); hair.add(b); }
+          if (T.style === 'bun') { const b = new THREE.Mesh(hg('bun', () => new THREE.SphereGeometry(0.42, 12, 10)), M.hair); b.position.set(0, 1.15, -0.35); hair.add(b); }
+          if (T.style === 'curly') for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; const c = new THREE.Mesh(hg('curl', () => new THREE.SphereGeometry(0.26, 8, 6)), M.hair); c.position.set(Math.cos(a) * 0.9, 0.6, Math.sin(a) * 0.9 - 0.1); hair.add(c); }
+        }
+        // szerepkör-kiegészítők
+        if (pieceType === 4 || (T.train && pieceType !== 6)) {      // bástya (és a mozdonyvezető-szereplő): vonatvezetői sapka
+          hair.visible = false;
+          add(hg('capTop', () => new THREE.CylinderGeometry(1.0, 1.04, 0.5, 20)), DARK_HAT_MAT, 0, 1.0, 0);
+          add(hg('capBand', () => new THREE.CylinderGeometry(1.05, 1.05, 0.14, 20)), bandMat(side), 0, 0.8, 0);
+          add(hg('capPeak', () => new THREE.BoxGeometry(1.2, 0.06, 0.6)), DARK_HAT_MAT, 0, 0.76, 0.62);
+          add(hg('capBadge', () => new THREE.BoxGeometry(0.22, 0.18, 0.05)), GOLD_MAT, 0, 0.98, 1.04);
+        } else if (pieceType === 6) {                               // király: aranykorona
+          hair.visible = false;
+          add(hg('crownBase', () => new THREE.CylinderGeometry(0.98, 1.04, 0.42, 20)), GOLD_MAT, 0, 1.0, 0);
+          for (let i = 0; i < 5; i++) {
+            const a = (i / 5) * Math.PI * 2;
+            add(hg('spike', () => new THREE.ConeGeometry(0.16, 0.42, 6)), GOLD_MAT, Math.cos(a) * 0.85, 1.42, Math.sin(a) * 0.85);
+          }
+          add(hg('gem', () => new THREE.SphereGeometry(0.1, 8, 6)), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.2 }), 0, 1.0, 1.02);
+        } else if (pieceType === 5) {                               // vezér: arany diadém (a 2D portré is diadémot visel)
+          add(hg('diadem', () => new THREE.CylinderGeometry(0.98, 0.98, 0.16, 20, 1, true)), GOLD_MAT, 0, 0.72, 0);
+        }
+        // alapértelmezett szájforma: a jellemző hangulatából (0 mosoly, 1 lapos, 2 nyitott)
+        const modeDef = ['smile', 'flat', 'open'][T.mood];
+        const api = {
+          def: modeDef,
+          setMode(m) { Object.keys(mouths).forEach(k => { mouths[k].visible = (k === m); }); },
+          mouths
+        };
+        g.userData.face = api;
+        api.setMode(modeDef);
+        g.userData.female = T.female;
+        return g;
+      }
+
+
       // ===== KONSTANSOK =====
       const SQ = 3.4;                                   // egy mező mérete
       const BOARD_TOP = 0.3;
@@ -627,9 +969,10 @@
       scene.add(camera);
 
       scene.add(new THREE.HemisphereLight(0xdbeafe, 0x8a7f6a, 0.85));
+      const SUN_POS = [45, 75, 40], SUN_TGT = [0, 0, -25];
       const sun = new THREE.DirectionalLight(0xfff1d6, 1.0);
-      sun.position.set(45, 75, 40);
-      sun.target.position.set(0, 0, -25);
+      sun.position.set(SUN_POS[0], SUN_POS[1], SUN_POS[2]);
+      sun.target.position.set(SUN_TGT[0], SUN_TGT[1], SUN_TGT[2]);
       sun.castShadow = true;
       sun.shadow.mapSize.width = 2048;
       sun.shadow.mapSize.height = 2048;
@@ -637,8 +980,9 @@
       sun.shadow.camera.right = 60;
       sun.shadow.camera.top = 60;
       sun.shadow.camera.bottom = -60;
-      sun.shadow.camera.near = 10;
-      sun.shadow.camera.far = 220;
+      // mélységtartomány a számolt fényirányból: a játéktér vetői legkorábban ~28 mélységben, a vevők (talaj, aréna) legkésőbb ~188-ban
+      sun.shadow.camera.near = 20;
+      sun.shadow.camera.far = 200;
       sun.shadow.camera.updateProjectionMatrix();
       scene.add(sun);
       scene.add(sun.target);
@@ -690,12 +1034,16 @@
 
       function addTree(x, z, s) {
         const g = new THREE.Group();
+        // árnyékvetés csak akkor, ha a fa árnyéka (a korona tetejétől a fény irányában a talajig) a ±60-as játéktérre esik;
+        // a fény -x / -z felé dönt, ezért a játéktér szélén álló fák árnyéka a tér kívülére esik, ott nincs mit vetni
+        const reach = (7.2 * s) / (SUN_POS[1] - SUN_TGT[1]);
+        const castOK = Math.abs(x + (SUN_TGT[0] - SUN_POS[0]) * reach) <= 60 && Math.abs(z + (SUN_TGT[2] - SUN_POS[2]) * reach) <= 60;
         const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35 * s, 0.5 * s, 3.2 * s, 8), stdMat(0x5b3a1e));
         trunk.position.y = 1.6 * s;
-        trunk.castShadow = true;
+        trunk.castShadow = castOK;
         const crown1 = new THREE.Mesh(new THREE.SphereGeometry(2.4 * s, 12, 10), stdMat(0x2f7d3a));
         crown1.position.y = 4.4 * s;
-        crown1.castShadow = true;
+        crown1.castShadow = castOK;
         const crown2 = new THREE.Mesh(new THREE.SphereGeometry(1.7 * s, 12, 10), stdMat(0x3b8f46));
         crown2.position.set(0.9 * s, 5.5 * s, 0.4 * s);
         g.add(trunk, crown1, crown2);
@@ -778,71 +1126,7 @@
         return new THREE.Mesh(geo, mat);
       }
 
-      function buildParliament() {
-        const g = new THREE.Group();
-        g.position.set(0, 0, -122);
-        const stone = stdMat(0xd9cfb4);
-        const roof = stdMat(0x5f8f8a, { roughness: 0.55, metalness: 0.15 });
-        const gold = stdMat(0xe0b84a, { metalness: 0.7, roughness: 0.3 });
-        const domeMat = stdMat(0x9aa8b4, { metalness: 0.25, roughness: 0.5 });
-
-        addBox(158, 1.4, 34, 0, 0.7, 4, stone, g);                                 // lábazat
-        addBox(150, 17, 26, 0, 8.5, 0, wallMat(12.5, 1), g);                       // főépület
-        addBox(26, 15, 18, -62, 7.5, 16, wallMat(2.2, 1), g);                      // bal szárny
-        addBox(26, 15, 18, 62, 7.5, 16, wallMat(2.2, 1), g);                       // jobb szárny
-        addBox(36, 19, 10, 0, 9.5, 17, wallMat(3, 1), g);                          // középső előrész
-        for (let i = 0; i < 6; i++) addBox(34 - i * 0.4, 0.45, 5 - i * 0.2 + 6, 0, 0.2 + i * 0.45, 24 + i * 0.7, stone, g); // lépcső
-
-        let r = prism(150, 27, 10, roof); r.position.set(0, 17, 0); g.add(r);       // főtető
-        r = prism(26, 19, 7, roof); r.position.set(-62, 15, 16); g.add(r);
-        r = prism(26, 19, 7, roof); r.position.set(62, 15, 16); g.add(r);
-        r = prism(36, 11, 6, roof); r.position.set(0, 19, 17); g.add(r);
-
-        // Kupola
-        const drum = new THREE.Mesh(new THREE.CylinderGeometry(9, 9.6, 10, 28), stone);
-        drum.position.set(0, 22, 0);
-        g.add(drum);
-        const dome = new THREE.Mesh(new THREE.SphereGeometry(9.4, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), domeMat);
-        dome.position.set(0, 27, 0);
-        g.add(dome);
-        const lantern = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.8, 6, 16), stone);
-        lantern.position.set(0, 39, 0);
-        g.add(lantern);
-        const spire = new THREE.Mesh(new THREE.ConeGeometry(2.0, 14, 16), gold);
-        spire.position.set(0, 49, 0);
-        g.add(spire);
-        for (let i = 0; i < 12; i++) {                                              // kupolagordák
-          const a = (i / 12) * Math.PI * 2;
-          const rib = new THREE.Mesh(new THREE.BoxGeometry(0.5, 9.6, 0.5), stone);
-          rib.position.set(Math.cos(a) * 9.7, 22, Math.sin(a) * 9.7);
-          g.add(rib);
-        }
-
-        // Tornyok
-        [[-74, 0], [74, 0], [-74, 24], [74, 24], [-22, 24], [22, 24]].forEach(([x, z]) => {
-          const h = (x === -22 || x === 22) ? 28 : 26;
-          const tw = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 3.1, h, 14), stone);
-          tw.position.set(x, h / 2, z);
-          g.add(tw);
-          const cone = new THREE.Mesh(new THREE.ConeGeometry(3.7, 12, 14), roof);
-          cone.position.set(x, h + 6, z);
-          g.add(cone);
-          const tip = new THREE.Mesh(new THREE.SphereGeometry(0.6, 8, 6), gold);
-          tip.position.set(x, h + 12.4, z);
-          g.add(tip);
-        });
-
-        // Gótikus tornyocskák a tetőél mentén
-        for (let x = -72; x <= 72; x += 6) {
-          [-12.5, 12.5].forEach(z => {
-            const c = new THREE.Mesh(new THREE.ConeGeometry(0.75, 4.5, 6), stone);
-            c.position.set(x, 19.5, z);
-            g.add(c);
-          });
-        }
-        scene.add(g);
-      }
-      buildParliament();
+      // A háttér-épületek (Országház, iskola) a buildings-environment.js modulban épülnek.
 
       // ===== SAKKTÁBLA =====
       const boardGroup = new THREE.Group();
@@ -919,14 +1203,15 @@
         add(G('base', () => lathe([[0, 0], [1.2, 0], [1.2, 0.2], [1.0, 0.32], [1.0, 0.42], [0, 0.42]])), 0, 0, 0);
         if (type === 1) {
           add(G('pawnBody', () => lathe([[0, 0.4], [0.7, 0.4], [0.55, 0.8], [0.38, 1.35], [0.52, 1.5], [0, 1.5]])), 0, 0, 0);
-          if (useHead) placeHead(1.85, 0.42); else add(G('sph.5', () => new THREE.SphereGeometry(0.5, 16, 12)), 0, 1.85, 0);
+          if (useHead) placeHead(HEAD_FIT[1].y, HEAD_FIT[1].s, HEAD_FIT[1].z); else add(G('sph.5', () => new THREE.SphereGeometry(0.5, 16, 12)), 0, 1.85, 0);
         } else if (type === 4) {
           add(G('rookBody', () => lathe([[0, 0.4], [0.82, 0.4], [0.66, 1.2], [0.62, 2.1], [0.86, 2.25], [0.86, 2.7], [0, 2.7]])), 0, 0, 0);
           const mer = G('merlon', () => new THREE.BoxGeometry(0.38, 0.5, 0.38));
           [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]].forEach(([x, z]) => add(mer, x, 2.95, z));
+          if (useHead) placeHead(HEAD_FIT[4].y, HEAD_FIT[4].s, HEAD_FIT[4].z);                                 // a törzs tetején (2.7), a párkányok között: pontosan rátámaszkodik
         } else if (type === 3) {
           add(G('bishopBody', () => lathe([[0, 0.4], [0.74, 0.4], [0.46, 1.0], [0.38, 2.0], [0.56, 2.15], [0, 2.15]])), 0, 0, 0);
-          if (useHead) { placeHead(2.75, 0.42); add(G('sph.16', () => new THREE.SphereGeometry(0.16, 10, 8)), 0, 3.3, 0); }
+          if (useHead) { placeHead(HEAD_FIT[3].y, HEAD_FIT[3].s, HEAD_FIT[3].z); add(G('sph.16', () => new THREE.SphereGeometry(0.16, 10, 8)), 0, 3.12, 0); }   // a püspök fejének teteje (3.02) fölötti gomb
           else {
             const head = add(G('sph.5', () => new THREE.SphereGeometry(0.5, 16, 12)), 0, 2.7, 0);
             head.scale.set(1, 1.5, 1);
@@ -934,7 +1219,7 @@
           }
         } else if (type === 5) {
           add(G('queenBody', () => lathe([[0, 0.4], [0.86, 0.4], [0.5, 1.2], [0.42, 2.3], [0.72, 2.5], [0.72, 2.7], [0, 2.7]])), 0, 0, 0);
-          if (useHead) placeHead(3.1, 0.45); else add(G('sph.5', () => new THREE.SphereGeometry(0.5, 16, 12)), 0, 3.1, 0);
+          if (useHead) placeHead(HEAD_FIT[5].y, HEAD_FIT[5].s, HEAD_FIT[5].z); else add(G('sph.5', () => new THREE.SphereGeometry(0.5, 16, 12)), 0, 3.1, 0);
           const bead = G('sph.13', () => new THREE.SphereGeometry(0.14, 8, 6));
           for (let i = 0; i < 7; i++) {
             const a = (i / 7) * Math.PI * 2;
@@ -944,7 +1229,7 @@
         } else if (type === 6) {
           if (side === 0) { const bl = add(G('sph.8', () => new THREE.SphereGeometry(0.8, 18, 14)), 0, 1.55, 0.15); bl.scale.set(1, 0.95, 1); }   // a Fidesz király nagy hasa
           add(G('kingBody', () => lathe([[0, 0.4], [0.9, 0.4], [0.52, 1.3], [0.45, 2.6], [0.74, 2.8], [0.74, 3.0], [0, 3.0]])), 0, 0, 0);
-          if (useHead) placeHead(3.4, 0.45);                                   // a király feje + aranykorona a kereszt helyett
+          if (useHead) placeHead(HEAD_FIT[6].y, HEAD_FIT[6].s, HEAD_FIT[6].z);                                   // a király feje + aranykorona a kereszt helyett
           else {
             add(G('crossV', () => new THREE.BoxGeometry(0.28, 1.05, 0.28)), 0, 3.5, 0);
             add(G('crossH', () => new THREE.BoxGeometry(0.85, 0.28, 0.28)), 0, 3.65, 0);
@@ -955,9 +1240,9 @@
           neck.rotation.x = 0.28;
           add(G('kHead', () => new THREE.BoxGeometry(0.7, 0.62, 1.3)), 0, 2.45, 0.42);
           add(G('kSnout', () => new THREE.BoxGeometry(0.55, 0.45, 0.55)), 0, 2.28, 1.05);
-          if (useHead) placeHead(3.0, 0.4, 0.25);                             // lovas: a lovas lovagra ültetett emberi fej
-          add(G('kEar', () => new THREE.BoxGeometry(0.18, 0.42, 0.2)), -0.22, 2.9, 0.05);
-          add(G('kEar', () => new THREE.BoxGeometry(0.18, 0.42, 0.2)), 0.22, 2.9, 0.05);
+          if (useHead) placeHead(HEAD_FIT[2].y, HEAD_FIT[2].s, HEAD_FIT[2].z);                // lovas: a ló fejének (2.76) tetején ül, nem süllyed bele
+          add(G('kEar', () => new THREE.BoxGeometry(0.18, 0.42, 0.2)), -0.40, 2.8, 0.0);   // a fülek a lovasfej mellett, nem a fejbe ágyazva
+          add(G('kEar', () => new THREE.BoxGeometry(0.18, 0.42, 0.2)), 0.40, 2.8, 0.0);
           const mane = add(G('kMane', () => new THREE.BoxGeometry(0.14, 1.3, 0.34)), 0, 2.1, -0.32);
           mane.rotation.x = 0.28;
           g.rotation.y = side === 0 ? Math.PI : 0;                                // a lovak az ellenfél felé néznek
@@ -1014,385 +1299,1245 @@
         return tex;
       }
 
-      // ===== PÁRBAJ-ARÉNA: zárt föld alatti harci csarnok a sakktábla alatt =====
-      // Padló: y = GY (-11), mennyezet: y = -2 (a tartógerendák alja). Sakk módban láthatatlan.
-      const arenaObstacles = [];                        // a teljes ütközési lista (falak + aktuális elrendezés)
-      const arenaWallObs = [], arenaLayoutObs = [];
-      const undergroundArena = new THREE.Group();
-      undergroundArena.visible = false;
-      scene.add(undergroundArena);
-      const arenaLayoutGroup = new THREE.Group();
-      undergroundArena.add(arenaLayoutGroup);
-      // 4 fedezék-elrendezés: [dx, dz, szél, mély, magasság] a közép-ponttól; ramps = csak látványos lejtők
-      const ARENA_LAYOUTS = [
-        { name: 'Bunker', color: 0x6b6558, items: [[0, -5, 10, 1, 2.6], [-5, -1, 1, 7, 2.6], [5, -1, 1, 7, 2.6], [-2.5, 4, 2.5, 1, 2.6], [2.5, 4, 2.5, 1, 2.6], [0, 8.5, 3, 1.2, 2.2]] },
-        { name: 'Raktárcsarnok', color: 0x8a6d4b, items: [[-7, -6, 3, 3, 2.2], [7, -6, 3, 3, 2.2], [-7, 5, 3, 3, 2.2], [7, 5, 3, 3, 2.2], [0, 0, 2.4, 6, 2.6], [-12, 0, 1.2, 3, 2.2], [12, 0, 1.2, 3, 2.2]] },
-        { name: 'Rámpás gyakorlótér', color: 0x7c8798, items: [[-6, -5, 6, 4, 1.4], [6, 5, 6, 4, 1.4], [0, 0, 2.8, 2.8, 2.6], [-11, 7, 2, 2, 2.6], [11, -7, 2, 2, 2.6]], ramps: [[-6, -0.5, 2, 4, 1.4], [6, 9.5, 2, 4, 1.4]] },
-        { name: 'Oszlopcsarnok', color: 0x9a9486, items: [[-8, -8, 1.8, 1.8, ARENA_H], [-8, 0, 1.8, 1.8, ARENA_H], [-8, 8, 1.8, 1.8, ARENA_H], [0, -8, 1.8, 1.8, ARENA_H], [0, 8, 1.8, 1.8, ARENA_H], [8, -8, 1.8, 1.8, ARENA_H], [8, 0, 1.8, 1.8, ARENA_H], [8, 8, 1.8, 1.8, ARENA_H]] }
-      ];
-      (function buildUnderground() {
-        const { x: ax, z: az, half: h } = ARENA;
-        const CEIL = ARENA_CEIL, H = ARENA_H;
-        const floorM = stdMat(0x8e8a7c, { roughness: 0.9 }), ceilM = stdMat(0x4b4a46, { roughness: 0.95 });
-        const floor = new THREE.Mesh(new THREE.PlaneGeometry(h * 2 + 2, h * 2 + 2), floorM);
-        floor.rotation.x = -Math.PI / 2; floor.position.set(ax, GY + 0.03, az); floor.receiveShadow = true;
-        undergroundArena.add(floor);
-        const ceil = new THREE.Mesh(new THREE.PlaneGeometry(h * 2 + 2, h * 2 + 2), ceilM);
-        ceil.rotation.x = Math.PI / 2; ceil.position.set(ax, CEIL, az);
-        undergroundArena.add(ceil);
-        const ring = new THREE.Mesh(new THREE.RingGeometry(5.6, 6.1, 40), new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide }));
-        ring.rotation.x = -Math.PI / 2; ring.position.set(ax, GY + 0.05, az);
-        undergroundArena.add(ring);
-        // tartógerendák a sakktábla alatt (két réteg, keresztben)
-        const beamM = stdMat(0x3f3d38, { roughness: 0.7, metalness: 0.4 });
-        for (let i = -2; i <= 2; i++) {
-          addBox(h * 2, 0.9, 0.9, ax, CEIL - 0.45, az + i * 6, beamM, undergroundArena, true);
-          addBox(0.9, 0.9, h * 2, ax + i * 6, CEIL - 1.35, az, beamM, undergroundArena, true);
-        }
-        // határoló falak: teljes magasságúak, a mennyezetig érnek
-        const wm = stdMat(0x6b6558, { roughness: 0.8 });
-        const wallBox = (cx, cz, w, d) => {
-          addBox(w, H, d, cx, GY + H / 2, cz, wm, undergroundArena, true);
-          arenaWallObs.push({ x: cx, z: cz, hx: w / 2, hz: d / 2, top: CEIL });
-        };
-        wallBox(ax, az - h - 1, h * 2 + 4, 2); wallBox(ax, az + h + 1, h * 2 + 4, 2);
-        wallBox(ax - h - 1, az, 2, h * 2 + 4); wallBox(ax + h + 1, az, 2, h * 2 + 4);
-        // Fidesz (+z) és Tisza Párt (-z) sarokoszlopai, logótáblákkal (dekoráció)
-        const logoTex = [makeLogoTexture(0), makeLogoTexture(1)];
-        [[-h + 1, h - 1, 0], [h - 1, h - 1, 0], [-h + 1, -h + 1, 1], [h - 1, -h + 1, 1]].forEach(([dx, dz, side]) => {
-          const b = new THREE.Mesh(new THREE.BoxGeometry(0.5, H, 0.5), new THREE.MeshBasicMaterial({ color: TEAMS[side].hex }));
-          b.position.set(ax + dx, GY + H / 2, az + dz);
-          undergroundArena.add(b);
-          const face = Math.atan2(-dx, -dz);
-          [0, Math.PI].forEach(extra => {
-            const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.2), new THREE.MeshBasicMaterial({ map: logoTex[side] }));
-            sign.rotation.y = face + extra;
-            const off = extra ? -0.27 : 0.27;
-            sign.position.set(ax + dx + Math.sin(face) * off, GY + 3.2, az + dz + Math.cos(face) * off);
-            undergroundArena.add(sign);
-          });
-        });
-        // belső megvilágítás: pontfények a mennyezet alatt
-        [[-9, 9], [9, 9], [-9, -9], [9, -9]].forEach(([x, z]) => {
-          const pl = new THREE.PointLight(0xfff1d6, 1.1, 34, 1.3);
-          pl.position.set(ax + x, CEIL - 1.8, az + z);
-          undergroundArena.add(pl);
-        });
-        // láthatatlan "tető" a felszín alatt: a napfény ne világítsa meg a csarnokot (csak árnyékot vet, a talajt nem)
-        const roof = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshBasicMaterial({ color: 0x000000 }));
-        roof.rotation.x = -Math.PI / 2; roof.position.y = -0.3; roof.castShadow = true;
-        scene.add(roof);
-        arenaObstacles.length = 0;
-        arenaWallObs.forEach(o => arenaObstacles.push(o));
-      })();
-      // Elrendezés alkalmazása: a régi fedezékek eltűnnek, az újak ütköznek és takarnak
-      function applyArenaLayout(idx) {
-        const L = ARENA_LAYOUTS[idx], { x: ax, z: az } = ARENA;
-        while (arenaLayoutGroup.children.length) arenaLayoutGroup.remove(arenaLayoutGroup.children[0]);
-        arenaLayoutObs.length = 0;
-        const mat = stdMat(L.color, { roughness: 0.75 });
-        L.items.forEach(([dx, dz, w, d, ht]) => {
-          addBox(w, ht, d, ax + dx, GY + ht / 2, az + dz, mat, arenaLayoutGroup, true);
-          arenaLayoutObs.push({ x: ax + dx, z: az + dz, hx: w / 2, hz: d / 2, top: GY + ht });
-        });
-        // dekoratív lejtők a lépcsős blokkok mellett (nem járhatók – csak látvány)
-        (L.ramps || []).forEach(([dx, dz, w, d, ht]) => {
-          const r = addBox(w, 0.3, d * 1.1, ax + dx, GY + ht * 0.45, az + dz, mat, arenaLayoutGroup, true);
-          r.rotation.x = -0.35;
-        });
-        arenaObstacles.length = 0;
-        arenaWallObs.forEach(o => arenaObstacles.push(o));
-        arenaLayoutObs.forEach(o => arenaObstacles.push(o));
-      }
-      let lastArenaLayout = -1;
-      function pickArenaLayout() {                       // véletlen, de egymás utáni ismétlés nélkül
-        let k;
-        do { k = Math.floor(Math.random() * ARENA_LAYOUTS.length); } while (k === lastArenaLayout);
-        lastArenaLayout = k;
-        return k;
-      }
-      applyArenaLayout(0);
+      // A föld alatti aréna a underground-arena.js modulban van (show/hideUndergroundArena).
 
+// Távoli épület: az árnyékvetés ki van kapcsolva (a nap felől nézve az épület árnyéka a játéktértől elfelé esik, nem látszik).
+// A kapcsoló true-ra állításával az épület szerkezeti elemei újra vetnek árnyékot.
+const PARLIAMENT_CAST_SHADOW = false;
 
-      // ===== KITALÁLT SZEREPLŐK ÉS PROCEDURÁLIS ARCOK =====
-      // Index: 0-7 alapsor (a..h), 8-15 gyalogok (a..h). id = szín * 16 + index
-      const CHARS = [
-        [ // Fidesz tábor
-          { n: 'Mozdonyi Jenő', train: true }, { n: 'Lovász Péter' }, { n: 'Fényes Kinga', f: true }, { n: 'Szalai Réka', f: true },
-          { n: 'Dorogi Lajos' }, { n: 'Hegyi Gergő' }, { n: 'Patkós Máté' }, { n: 'Sínai Kálmán' },
-          { n: 'Alma Alpár' }, { n: 'Borsos Bálint' }, { n: 'Csősz Tamás' }, { n: 'Dobos Antal' },
-          { n: 'Eper Eszter', f: true }, { n: 'Fűzi Alexandra', f: true }, { n: 'Gyöngyös Zsolt' }, { n: 'Hajdú György' }
-        ],
-        [ // Tisza Párt tábor
-          { n: 'Vasúti Dávid', train: true }, { n: 'Romhányi Romulusz' }, { n: 'Ligeti Ágnes', f: true }, { n: 'Lombos Anita', f: true },
-          { n: 'Vízi Pál' }, { n: 'Réti Márk' }, { n: 'Nagy Elemér' }, { n: 'Pálya Gábor' },
-          { n: 'Tavasz Zoltán' }, { n: 'Bokor Andrea', f: true }, { n: 'Csermely Szabolcs' }, { n: 'Domb Zsolt' },
-          { n: 'Erdei László' }, { n: 'Forrás Márton' }, { n: 'Gyep Zoltán' }, { n: 'Hárs Viktória', f: true }
-        ]
-      ];
-      const charOf = id => (id >= 0 ? CHARS[id >> 4][id & 15] : null);
-      function initIds() {
-        const ids = new Array(64).fill(-1);
-        for (let c = 0; c < 8; c++) {
-          ids[c] = c; ids[8 + c] = 8 + c;                    // Fidesz (világos)
-          ids[56 + c] = 16 + c; ids[48 + c] = 16 + 8 + c;    // Tisza Párt (sötét)
-        }
-        return ids;
-      }
+function buildParliamentBuilding(THREE) {
+  const parl = new THREE.Group();
+  parl.name = 'ParliamentBuilding';
 
-      function mulberry(a) {
-        return function () {
-          a |= 0; a = (a + 0x6D2B79F5) | 0;
-          let t = Math.imul(a ^ (a >>> 15), 1 | a);
-          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-        };
-      }
+  // Gazdag, részletes anyagok az Országházhoz (mészkő, neogótikus árkádok, vörösréz kupola, aranyozás)
+  const matLimestone  = new THREE.MeshStandardMaterial({ color: 0xe7dec8, roughness: 0.78 });
+  const matLimestone2 = new THREE.MeshStandardMaterial({ color: 0xd5c9ad, roughness: 0.82 });
+  const matPlinth     = new THREE.MeshStandardMaterial({ color: 0x9b927d, roughness: 0.88 });
+  const matRoofCopper = new THREE.MeshStandardMaterial({ color: 0x7b3f32, roughness: 0.50, metalness: 0.28 });
+  const matDomeMetal  = new THREE.MeshStandardMaterial({ color: 0x6c3529, roughness: 0.40, metalness: 0.48 });
+  const matGold       = new THREE.MeshStandardMaterial({ color: 0xe6be53, roughness: 0.26, metalness: 0.82 });
+  const matWinDark    = new THREE.MeshStandardMaterial({ color: 0x243347, roughness: 0.25, metalness: 0.35 });
+  const matWinWarm    = new THREE.MeshStandardMaterial({ color: 0xf7d388, emissive: 0x6e470c, emissiveIntensity: 0.65, roughness: 0.32 });
+  const matCarpetRed  = new THREE.MeshStandardMaterial({ color: 0x9e242b, roughness: 0.84 });
+  const matWater      = new THREE.MeshStandardMaterial({ color: 0x366987, roughness: 0.18, metalness: 0.52 });
+  const matLampPole   = new THREE.MeshStandardMaterial({ color: 0x2a2f33, roughness: 0.45, metalness: 0.65 });
 
-      const faceCanvasCache = {};
-      const faceTexCache = {};
-      function getFaceCanvas(id) {
-        if (faceCanvasCache[id]) return faceCanvasCache[id];
-        const side = id >> 4, k = id & 15, ch = CHARS[side][k];
-        const rnd = mulberry(id * 7919 + 13);
-        const pick = arr => arr[Math.floor(rnd() * arr.length)];
-        const c = document.createElement('canvas');
-        c.width = 256; c.height = 256;
-        const ctx = c.getContext('2d');
-        const skin = pick(['#f6d3b3', '#efc09a', '#e0a97c', '#c98f63', '#a86b45', '#8a5535']);
-        const hairCol = pick(['#1a1411', '#2b1d14', '#4a2f1b', '#6b4a2b', '#8a6a3a', '#b8864b', '#9ca3af', '#d1d5db', '#7c2d12']);
-        const rx = 56 + rnd() * 12;
-        const female = !!ch.f;
-        const style = female ? pick(['long', 'bun', 'curly', 'side']) : pick(['short', 'side', 'bald', 'buzz', 'curly', 'short']);
-        ctx.save();
-        ctx.beginPath(); ctx.arc(128, 128, 124, 0, Math.PI * 2); ctx.clip();
-        const bg = ctx.createLinearGradient(0, 0, 0, 256);
-        bg.addColorStop(0, side === 0 ? '#fde7c8' : '#d6f7e0');
-        bg.addColorStop(1, side === 0 ? '#f4a95b' : '#6fd39a');
-        ctx.fillStyle = bg; ctx.fillRect(0, 0, 256, 256);
-        // váll + zakó + ing + nyakkendő
-        ctx.fillStyle = side === 0 ? '#b45309' : '#14532d';
-        ctx.beginPath(); ctx.ellipse(128, 268, 112, 66, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#f8fafc';
-        ctx.beginPath(); ctx.moveTo(104, 206); ctx.lineTo(152, 206); ctx.lineTo(128, 256); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = skin; ctx.fillRect(110, 170, 36, 44);
-        if (!female) { ctx.fillStyle = side === 0 ? '#f8fafc' : '#facc15'; ctx.beginPath(); ctx.moveTo(122, 214); ctx.lineTo(134, 214); ctx.lineTo(138, 256); ctx.lineTo(128, 262); ctx.lineTo(118, 256); ctx.closePath(); ctx.fill(); }
-        // hosszú haj hátul
-        if (style === 'long') { ctx.fillStyle = hairCol; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(52, 50, 152, 170, 40) : ctx.rect(52, 50, 152, 170); ctx.fill(); }
-        // fülek
-        ctx.fillStyle = skin;
-        ctx.beginPath(); ctx.arc(128 - rx - 2, 126, 13, 0, Math.PI * 2); ctx.arc(128 + rx + 2, 126, 13, 0, Math.PI * 2); ctx.fill();
-        // arc
-        ctx.beginPath(); ctx.ellipse(128, 122, rx, 74, 0, 0, Math.PI * 2); ctx.fill();
-        // haj elől
-        ctx.fillStyle = hairCol;
-        const cap = (h) => { ctx.beginPath(); ctx.ellipse(128, 94, rx + 6, h, 0, Math.PI, 0); ctx.fill(); };
-        if (style === 'short') { cap(58); }
-        else if (style === 'buzz') { ctx.globalAlpha = 0.55; cap(52); ctx.globalAlpha = 1; }
-        else if (style === 'side') { cap(60); ctx.beginPath(); ctx.moveTo(70, 90); ctx.quadraticCurveTo(128, 40, 190, 96); ctx.lineTo(186, 70); ctx.quadraticCurveTo(128, 20, 72, 70); ctx.fill(); }
-        else if (style === 'long') { cap(60); }
-        else if (style === 'bun') { cap(56); ctx.beginPath(); ctx.arc(128, 32, 26, 0, Math.PI * 2); ctx.fill(); }
-        else if (style === 'curly') { for (let i = 0; i < 11; i++) { const a = Math.PI + (i / 10) * Math.PI; ctx.beginPath(); ctx.arc(128 + Math.cos(a) * (rx + 4), 94 + Math.sin(a) * 58, 17, 0, Math.PI * 2); ctx.fill(); } cap(46); }
-        else if (style === 'bald') { ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.ellipse(104, 62, 16, 8, -0.5, 0, Math.PI * 2); ctx.fill(); }
-        // arcpír
-        ctx.fillStyle = 'rgba(235,110,110,0.28)';
-        ctx.beginPath(); ctx.arc(92, 148, 12, 0, Math.PI * 2); ctx.arc(164, 148, 12, 0, Math.PI * 2); ctx.fill();
-        // szem + szemöldök
-        const eyeCol = pick(['#1f2937', '#3f6212', '#1e40af', '#78350f']);
-        const browTilt = (rnd() - 0.5) * 10;
-        [104, 152].forEach((x, i) => {
-          ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(x, 118, 14, 10, 0, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = eyeCol; ctx.beginPath(); ctx.arc(x + (i ? -1 : 1), 119, 6, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(x + (i ? -1 : 1), 119, 2.6, 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = female ? '#111' : hairCol; ctx.lineWidth = female ? 4 : 6; ctx.lineCap = 'round';
-          ctx.beginPath(); ctx.moveTo(x - 15, 98 + (i ? -browTilt : browTilt)); ctx.lineTo(x + 15, 98 + (i ? browTilt : -browTilt)); ctx.stroke();
-        });
-        // orr
-        ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.moveTo(128, 122); ctx.quadraticCurveTo(118, 152, 130, 156); ctx.stroke();
-        // szakáll / bajusz (férfiak)
-        const facial = female ? 'none' : pick(['none', 'none', 'stache', 'beard', 'stubble']);
-        ctx.fillStyle = hairCol;
-        if (facial === 'beard') { ctx.beginPath(); ctx.ellipse(128, 150, rx - 2, 66, 0, 0.05 * Math.PI, 0.95 * Math.PI); ctx.fill(); ctx.fillStyle = skin; ctx.beginPath(); ctx.ellipse(128, 170, 24, 12, 0, 0, Math.PI * 2); ctx.fill(); }
-        if (facial === 'stache' || facial === 'beard') { ctx.fillStyle = hairCol; ctx.beginPath(); ctx.ellipse(116, 164, 17, 7, 0.25, 0, Math.PI * 2); ctx.ellipse(140, 164, 17, 7, -0.25, 0, Math.PI * 2); ctx.fill(); }
-        if (facial === 'stubble') { ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(128, 150, rx - 4, 62, 0, 0.1 * Math.PI, 0.9 * Math.PI); ctx.fill(); }
-        // száj
-        const mood = Math.floor(rnd() * 3);
-        ctx.strokeStyle = female ? '#be123c' : '#7f1d1d'; ctx.lineWidth = 5; ctx.lineCap = 'round';
-        ctx.beginPath();
-        if (mood === 0) { ctx.arc(128, 168, 22, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke(); }
-        else if (mood === 1) { ctx.moveTo(110, 176); ctx.quadraticCurveTo(128, 186, 146, 176); ctx.stroke(); }
-        else { ctx.fillStyle = '#7f1d1d'; ctx.ellipse(128, 176, 14, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(118, 169, 20, 4); }
-        // szemüveg
-        if (rnd() < 0.38) {
-          ctx.strokeStyle = '#111827'; ctx.lineWidth = 4;
-          ctx.beginPath(); ctx.arc(104, 118, 19, 0, Math.PI * 2); ctx.moveTo(171, 118); ctx.arc(152, 118, 19, 0, Math.PI * 2);
-          ctx.moveTo(123, 116); ctx.lineTo(133, 116); ctx.stroke();
-        }
-        // mozdonyvezetői sapka
-        if (ch.train) {
-          ctx.fillStyle = '#1e3a8a'; ctx.beginPath(); ctx.ellipse(128, 70, 66, 34, 0, Math.PI, 0); ctx.fill();
-          ctx.fillStyle = '#dc2626'; ctx.fillRect(62, 66, 132, 9);
-          ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.ellipse(128, 77, 74, 9, 0, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(128, 58, 6, 0, Math.PI * 2); ctx.fill();
-        }
-        // korona (király) / diadém (vezér)
-        if (k === 4) {
-          ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.moveTo(78, 58); ctx.lineTo(88, 22); ctx.lineTo(108, 46); ctx.lineTo(128, 14); ctx.lineTo(148, 46); ctx.lineTo(168, 22); ctx.lineTo(178, 58); ctx.closePath(); ctx.fill();
-          ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(128, 40, 6, 0, Math.PI * 2); ctx.fill();
-        } else if (k === 3) {
-          ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.moveTo(90, 56); ctx.lineTo(102, 30); ctx.lineTo(128, 46); ctx.lineTo(154, 30); ctx.lineTo(166, 56); ctx.closePath(); ctx.fill();
-        }
-        ctx.restore();
-        ctx.strokeStyle = side === 0 ? '#FF6900' : '#23B472'; ctx.lineWidth = 10;
-        ctx.beginPath(); ctx.arc(128, 128, 122, 0, Math.PI * 2); ctx.stroke();
-        return (faceCanvasCache[id] = c);
-      }
-      function getFaceTex(id) {
-        return faceTexCache[id] || (faceTexCache[id] = new THREE.CanvasTexture(getFaceCanvas(id)));
-      }
-      function drawFaceTo(canvasEl, id) {
-        const ctx = canvasEl.getContext('2d');
-        ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
-        ctx.drawImage(getFaceCanvas(id), 0, 0, canvasEl.width, canvasEl.height);
-      }
+  // Megosztott alapgeometriák a gyorsabb betöltéshez és kisebb GPU memóriaigényhez
+  const unitBoxGeo = new THREE.BoxGeometry(1, 1, 1);
 
-      // ===== VALÓDI 3D FEJEK (THREE.Group) – minden szereplőnek, bábuknak és párbajozóknak =====
-      // A fej lokális egységekben épül (a gömb sugara 1); a hívó skálázza. A fej +z irányba néz.
-      const HEAD_GEO = {};
-      function hg(key, fn) { return HEAD_GEO[key] || (HEAD_GEO[key] = fn()); }
-      const HEAD_MATS = {}, BAND_MATS = [];
-      const GOLD_MAT = new THREE.MeshStandardMaterial({ color: 0xd4a017, metalness: 0.85, roughness: 0.28 });
-      const DARK_HAT_MAT = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.6 });
-      const GLASS_MAT = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.3, metalness: 0.4 });
-      const WHITE_MAT = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25 });
-      const PUPIL_MAT = new THREE.MeshStandardMaterial({ color: 0x0b0b0f, roughness: 0.3 });
-      const MOUTH_MAT = new THREE.MeshStandardMaterial({ color: 0x5b1a1a, roughness: 0.5 });
-      // Szereplőnkénti jellemzők (determinisztikus, a 2D portréhoz hasonló változatosság)
-      function headTraits(charId) {
-        const ch = charOf(charId), r = mulberry(charId * 104729 + 7);
-        const pick = arr => arr[Math.floor(r() * arr.length)];
-        const female = !!(ch && ch.f);
-        return {
-          female,
-          skin: pick(['#f6d3b3', '#efc09a', '#e0a97c', '#c98f63', '#a86b45', '#8a5535']),
-          hair: pick(['#1a1411', '#2b1d14', '#4a2f1b', '#6b4a2b', '#8a6a3a', '#b8864b', '#9ca3af', '#d1d5db', '#7c2d12']),
-          style: female ? pick(['long', 'bun', 'curly', 'side']) : pick(['short', 'side', 'bald', 'buzz', 'curly', 'short']),
-          brow: (r() - 0.5) * 0.7,            // szemöldök dőlése (rad)
-          browH: 0.7 + r() * 0.8,             // szemöldök vastagsága
-          eye: 0.85 + r() * 0.3,              // szemgolyó mérete
-          ear: 0.8 + r() * 0.45,              // fül magassága
-          nose: 0.8 + r() * 0.5,              // orr mérete
-          glasses: r() < 0.22,
-          facial: female ? 'none' : pick(['none', 'none', 'mustache', 'beard']),
-          smile: r() < 0.7 ? 'smile' : 'flat'
-        };
-      }
-      function headMats(charId) {
-        if (HEAD_MATS[charId]) return HEAD_MATS[charId];
-        const T = headTraits(charId);
-        return (HEAD_MATS[charId] = {
-          skin: new THREE.MeshStandardMaterial({ color: T.skin, roughness: 0.6 }),
-          hair: new THREE.MeshStandardMaterial({ color: T.hair, roughness: 0.7 })
-        });
-      }
-      function bandMat(side) {
-        return BAND_MATS[side] || (BAND_MATS[side] = new THREE.MeshStandardMaterial({ color: TEAMS[side].hex, roughness: 0.5 }));
-      }
-      function build3DHead(charId, side, pieceType) {
-        const T = headTraits(charId), M = headMats(charId);
-        const g = new THREE.Group();
-        const add = (geo, mat, x, y, z, sc, rot) => {
-          const m = new THREE.Mesh(geo, mat);
-          m.position.set(x, y, z);
-          if (sc) m.scale.set(sc[0], sc[1], sc[2]);
-          if (rot) m.rotation.set(rot[0] || 0, rot[1] || 0, rot[2] || 0);
-          m.castShadow = true;
-          g.add(m);
-          return m;
-        };
-        // koponya + fülek
-        add(hg('skull', () => new THREE.SphereGeometry(1, 24, 18)), M.skin, 0, 0, 0, [0.96, 1.05, 0.98]);
-        const earG = hg('ear', () => new THREE.SphereGeometry(0.24, 10, 8));
-        add(earG, M.skin, -0.98, 0.02, -0.02, [0.45, 0.8 * T.ear, 0.55]);
-        add(earG, M.skin, 0.98, 0.02, -0.02, [0.45, 0.8 * T.ear, 0.55]);
-        // szemek: fehér golyó + sötét pupilla
-        const eyeG = hg('eye', () => new THREE.SphereGeometry(0.2, 12, 10));
-        const pupG = hg('pupil', () => new THREE.SphereGeometry(0.1, 10, 8));
-        [-0.36, 0.36].forEach(x => {
-          add(eyeG, WHITE_MAT, x, 0.2, 0.86, [T.eye, T.eye * 0.85, 0.5]);
-          add(pupG, PUPIL_MAT, x, 0.2, 1.0);
-        });
-        // szemöldök (szögben, vastagon)
-        const browG = hg('brow', () => new THREE.BoxGeometry(0.42, 0.1, 0.12));
-        add(browG, M.hair, -0.36, 0.5, 0.92, [1, T.browH, 1], [0, 0, T.brow]);
-        add(browG, M.hair, 0.36, 0.5, 0.92, [1, T.browH, 1], [0, 0, -T.brow]);
-        // orr
-        add(hg('nose', () => new THREE.ConeGeometry(0.14, 0.36, 10)), M.skin, 0, -0.06, 1.0, [T.nose, 1, T.nose], [Math.PI / 2, 0, 0]);
-        // szájcsoport: több forma, animálható (setMode)
-        const mouth = new THREE.Group();
-        mouth.position.set(0, -0.3, T.facial === 'beard' ? 1.0 : 0.95);
-        g.add(mouth);
-        const mk = (geo, x, y, z, sc, rz) => {
-          const m = new THREE.Mesh(geo, MOUTH_MAT);
-          m.position.set(x, y, z); if (sc) m.scale.set(sc[0], sc[1], sc[2]); if (rz) m.rotation.z = rz;
-          mouth.add(m); return m;
-        };
-        const mouths = {
-          smile: mk(hg('smileArc', () => new THREE.TorusGeometry(0.22, 0.045, 6, 14, Math.PI)), 0, 0, 0, null, Math.PI),
-          grin: mk(hg('grinArc', () => new THREE.TorusGeometry(0.32, 0.05, 6, 16, Math.PI)), 0, 0.04, 0, null, Math.PI),
-          open: mk(hg('openO', () => new THREE.SphereGeometry(0.2, 12, 10)), 0, -0.06, 0, [1.1, 0.85, 0.35]),
-          flat: mk(hg('flatBar', () => new THREE.BoxGeometry(0.36, 0.05, 0.06)), 0, 0, 0)
-        };
-        // fül-, szem- és arcszőrzet-elemek
-        if (T.glasses) {
-          const gl = hg('glassRing', () => new THREE.TorusGeometry(0.2, 0.03, 6, 16));
-          add(gl, GLASS_MAT, -0.36, 0.22, 1.06); add(gl, GLASS_MAT, 0.36, 0.22, 1.06);
-          add(hg('bridge', () => new THREE.BoxGeometry(0.14, 0.03, 0.04)), GLASS_MAT, 0, 0.22, 1.06);
+  const box = (w, h, d, mat, x, y, z, parent = parl, cast = true) => {
+    const m = new THREE.Mesh(unitBoxGeo, mat);
+    m.scale.set(w, h, d);
+    m.position.set(x, y, z);
+    m.castShadow = PARLIAMENT_CAST_SHADOW && cast;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  };
+
+  // Díszes neogótikus ablaksor és fiatornyos árkád generátor
+  const pinGeo = new THREE.ConeGeometry(0.32, 2.2, 6);
+  const addGothicBay = (x, z, rotY, width, height, levels = 2, parent = parl) => {
+    const bg = new THREE.Group();
+    bg.position.set(x, 0, z);
+    bg.rotation.y = rotY;
+
+    // Függőleges támpillérek és csúcsos fiatornyok
+    [-width / 2, width / 2].forEach((px) => {
+      box(0.42, height + 1.4, 0.55, matLimestone2, px, (height + 1.4) / 2, 0.15, bg);
+      const pin = new THREE.Mesh(pinGeo, matLimestone);
+      pin.position.set(px, height + 2.4, 0.15);
+      pin.castShadow = PARLIAMENT_CAST_SHADOW;
+      bg.add(pin);
+    });
+
+    // Csúcsíves ablakok és kőosztók szintenként
+    const archGeo = new THREE.ConeGeometry(width * 0.24, 0.95, 4);
+    for (let lv = 0; lv < levels; lv++) {
+      const wy = 2.6 + lv * (height / levels);
+      const winMat = (lv === 0 && Math.abs(x) < 30) ? matWinWarm : matWinDark;
+      box(width * 0.56, 2.4, 0.22, matLimestone2, 0, wy, 0.05, bg, false);
+      box(width * 0.42, 2.1, 0.26, winMat, 0, wy, 0.08, bg, false);
+      // Függőleges kőmérmű osztás az ablak közepén
+      box(0.08, 2.15, 0.30, matLimestone, 0, wy, 0.10, bg, false);
+      const arch = new THREE.Mesh(archGeo, winMat);
+      arch.rotation.y = Math.PI / 4;
+      arch.position.set(0, wy + 1.35, 0.08);
+      bg.add(arch);
+    }
+    parent.add(bg);
+  };
+
+  // 1. DUNA-PARTI RAKPART, KOSSUTH-TÉRI SÉTÁNY ÉS LÁBAZAT (Z-fighting mentes szintezéssel)
+  box(116, 1.8, 28, matPlinth, 0, 0.9, 0);
+  box(118, 0.35, 29, matLimestone2, 0, 1.95, 0);
+  // Díszes sétány a főhomlokzat előtt (z: 14.0 .. 26.0, a rakpart elé illesztve átfedés nélkül)
+  box(140, 0.12, 12, matLimestone2, 0, 0.06, 20.0, parl, false);
+  // Duna-parti rakpartszegély és vízfelület a háttérben (-Z)
+  box(150, 0.45, 2.2, matLimestone2, 0, 0.225, -15.1);
+  box(160, 0.08, 24, matWater, 0, 0.04, -28.0, parl, false);
+
+  // Duna-parti kőkorlát (mellvéd) oszlopokkal
+  for (let bx = -56; bx <= 56; bx += 4) {
+    box(0.32, 0.95, 0.32, matLimestone, bx, 0.85, -14.6, parl, false);
+  }
+  box(114, 0.20, 0.46, matLimestone2, 0, 1.38, -14.6, parl, false);
+
+  // 2. FŐÉPÜLET ÉS KÉT SZIMMETRIKUS SZÁRNY (delegációs és kupolacsarnok)
+  const mainW = 104, mainH = 14.5, mainD = 18;
+  box(mainW, mainH, mainD, matLimestone, 0, 1.8 + mainH / 2, 0);
+  // Övpárkány és főpárkány a homlokzaton
+  box(mainW + 0.6, 0.32, mainD + 0.6, matLimestone2, 0, 1.8 + mainH * 0.52, 0);
+  box(mainW + 0.9, 0.44, mainD + 0.9, matLimestone2, 0, 1.8 + mainH + 0.12, 0);
+
+  // Bal és jobb kiugró sarokpavilonok (Országgyűlési ülésterem szárnyak)
+  const cornerTowerGeo = new THREE.CylinderGeometry(1.1, 1.3, 21, 10);
+  const cornerSpireGeo = new THREE.ConeGeometry(1.5, 6.2, 10);
+  const finialBallGeo  = new THREE.SphereGeometry(0.32, 8, 8);
+
+  [-41, 41].forEach((sx) => {
+    box(20, 16.2, 22, matLimestone, sx, 1.8 + 8.1, 2.5);
+    box(20.6, 0.42, 22.6, matLimestone2, sx, 1.8 + 16.2 + 0.12, 2.5);
+
+    // Meredek kontyolt tető a szárnyakon + arany tetőgerinc dísz
+    const wingRoof = new THREE.Mesh(new THREE.ConeGeometry(15.2, 6.8, 4), matRoofCopper);
+    wingRoof.rotation.y = Math.PI / 4;
+    wingRoof.scale.set(1.05, 1.0, 1.15);
+    wingRoof.position.set(sx, 1.8 + 16.2 + 3.4, 2.5);
+    wingRoof.castShadow = PARLIAMENT_CAST_SHADOW;
+    parl.add(wingRoof);
+
+    const wingFinial = new THREE.Mesh(new THREE.ConeGeometry(0.35, 2.2, 8), matGold);
+    wingFinial.position.set(sx, 1.8 + 16.2 + 7.6, 2.5);
+    parl.add(wingFinial);
+
+    // Szárnyak saroktornyai
+    [[-8.5, -7.5], [8.5, -7.5], [-8.5, 12.5], [8.5, 12.5]].forEach(([ox, oz]) => {
+      const tw = new THREE.Mesh(cornerTowerGeo, matLimestone2);
+      tw.position.set(sx + ox, 10.5, 2.5 + oz);
+      tw.castShadow = PARLIAMENT_CAST_SHADOW;
+      parl.add(tw);
+
+      const sp = new THREE.Mesh(cornerSpireGeo, matRoofCopper);
+      sp.position.set(sx + ox, 24.1, 2.5 + oz);
+      sp.castShadow = PARLIAMENT_CAST_SHADOW;
+      parl.add(sp);
+
+      const fb = new THREE.Mesh(finialBallGeo, matGold);
+      fb.position.set(sx + ox, 27.3, 2.5 + oz);
+      parl.add(fb);
+    });
+  });
+
+  // Főépület meredek gerincű tetőzete és aranyozott tetőtaréja
+  const ridgeGeo = new THREE.CylinderGeometry(5.2, 10.2, 6.4, 4, 1);
+  ridgeGeo.rotateY(Math.PI / 4);
+  const ridgeRoof = new THREE.Mesh(ridgeGeo, matRoofCopper);
+  ridgeRoof.scale.set(5.4, 1.0, 1.05);
+  ridgeRoof.position.set(0, 1.8 + mainH + 3.2, 0);
+  ridgeRoof.castShadow = PARLIAMENT_CAST_SHADOW;
+  parl.add(ridgeRoof);
+  box(54, 0.35, 0.35, matGold, 0, 1.8 + mainH + 6.45, 0, parl, false);
+
+  // 3. KÖZPONTI DÍSZBEJÁRAT ÉS KOSSUTH-TÉRI FŐLÉPCSŐ
+  box(24, 16.8, 8.5, matLimestone, 0, 1.8 + 8.4, 11.5);
+  box(24.6, 0.42, 9.0, matLimestone2, 0, 1.8 + 16.8 + 0.12, 11.5);
+
+  const entryRoof = new THREE.Mesh(new THREE.ConeGeometry(13.5, 6.0, 4), matRoofCopper);
+  entryRoof.rotation.y = Math.PI / 4;
+  entryRoof.scale.set(1.25, 1.0, 0.55);
+  entryRoof.position.set(0, 1.8 + 16.8 + 3.0, 11.5);
+  entryRoof.castShadow = PARLIAMENT_CAST_SHADOW;
+  parl.add(entryRoof);
+
+  // Helyesen kifelé (+Z) lejtő monumentális lépcsősor és lépcsőfokokra illeszkedő vörös szőnyeg
+  const stepCount = 7;
+  const startZ = 15.75; // A főbejárati rizalit elülső síkja (11.5 + 8.5 / 2)
+  const totalRun = 5.6;
+  const stepRun = totalRun / stepCount;
+  const topY = 1.8;
+  const bottomY = 0.12;
+  const stepRise = (topY - bottomY) / stepCount;
+
+  for (let s = 0; s < stepCount; s++) {
+    // s = 0 a legalsó lépcsőfok elöl, s = 6 a legfelső a kapu előtt
+    const stepH = bottomY + (s + 1) * stepRise;
+    const stepW = 22.0 - s * 0.45;
+    const zFront = startZ + (stepCount - s) * stepRun;
+    const zCenter = startZ + (zFront - startZ) / 2;
+    const dStep = zFront - startZ;
+
+    box(stepW, stepH, dStep, matLimestone2, 0, stepH / 2, zCenter);
+    // Vörös díszszőnyeg fokonként (Z-fighting nélkül, 0.04 egységgel a kő felett)
+    box(5.2, 0.05, stepRun + 0.06, matCarpetRed, 0, stepH + 0.025, zFront - stepRun / 2, parl, false);
+  }
+
+  // Kétoldali kőmellvéd a főlépcső mellett
+  [-11.2, 11.2].forEach((bx) => {
+    box(0.85, 1.45, totalRun + 0.6, matLimestone, bx, 0.725, startZ + totalRun / 2);
+    box(1.15, 1.85, 1.15, matLimestone2, bx, 0.925, startZ + totalRun + 0.25);
+  });
+
+  // Kétoldali díszoszlopos főkapu
+  box(6.8, 6.2, 0.8, matWinWarm, 0, 1.8 + 3.1, 15.55);
+  box(7.4, 0.45, 1.1, matLimestone2, 0, 1.8 + 6.35, 15.65);
+  const colGeo = new THREE.CylinderGeometry(0.36, 0.42, 8.5, 12);
+  [-4.2, -2.1, 2.1, 4.2].forEach((cx) => {
+    const col = new THREE.Mesh(colGeo, matLimestone2);
+    col.position.set(cx, 1.8 + 4.25, 15.85);
+    col.castShadow = PARLIAMENT_CAST_SHADOW;
+    parl.add(col);
+  });
+
+  // 4. NEOGÓTIKUS ABLAKOSZLOPOK AZ ELÜLSŐ, HÁTSÓ (DUNA-PARTI) ÉS OLDALSÓ HOMLOKZATOKON
+  for (let x = -48; x <= 48; x += 4.8) {
+    // Elülső főhomlokzat (Kossuth tér felé)
+    if (Math.abs(x) > 12 && Math.abs(x) < 31) {
+      addGothicBay(x, mainD / 2, 0, 4.2, mainH, 2, parl);
+    }
+    // Hátsó főhomlokzat (Duna-part felé)
+    if (Math.abs(x) < 31) {
+      addGothicBay(x, -mainD / 2, Math.PI, 4.2, mainH, 2, parl);
+    }
+  }
+  // Kiugró szárnyak ablakai elöl (+13.5) és hátul (-8.5)
+  [-46, -41, -36, 36, 41, 46].forEach((wx) => {
+    addGothicBay(wx, 13.5, 0, 4.2, 15.5, 3, parl);
+    addGothicBay(wx, -8.5, Math.PI, 4.2, 15.5, 3, parl);
+  });
+  // Oldalsó homlokzatok ablaksorai
+  [-3, 2.5, 8].forEach((wz) => {
+    addGothicBay(51, wz, Math.PI / 2, 4.2, 15.5, 3, parl);
+    addGothicBay(-51, wz, -Math.PI / 2, 4.2, 15.5, 3, parl);
+  });
+
+  // 5. IKONIKUS KÖZPONTI KUPOLA (16 SZÖGLETŰ DOB + BORDÁZOTT VÖRÖSRÉZ KUPOLA + ARANY CSÚCS)
+  const drumBaseY = 1.8 + mainH;
+  const drum = new THREE.Mesh(new THREE.CylinderGeometry(7.8, 8.4, 9.5, 16), matLimestone);
+  drum.position.set(0, drumBaseY + 4.75, 0);
+  drum.castShadow = PARLIAMENT_CAST_SHADOW;
+  parl.add(drum);
+
+  // 16 neogótikus támpillér és fiatorony a kupoladob körül
+  const buttressGeo = new THREE.BoxGeometry(0.65, 10.8, 1.1);
+  const drumPinGeo  = new THREE.ConeGeometry(0.55, 3.6, 6);
+  const drumWinGeo  = new THREE.BoxGeometry(1.1, 4.4, 0.4);
+
+  for (let i = 0; i < 16; i++) {
+    const ang = (i / 16) * Math.PI * 2;
+    const rx = Math.cos(ang) * 8.45;
+    const rz = Math.sin(ang) * 8.45;
+    const buttress = new THREE.Mesh(buttressGeo, matLimestone2);
+    buttress.position.set(rx, drumBaseY + 5.2, rz);
+    buttress.rotation.y = -ang;
+    buttress.castShadow = PARLIAMENT_CAST_SHADOW;
+    parl.add(buttress);
+
+    const pinnacle = new THREE.Mesh(drumPinGeo, matLimestone);
+    pinnacle.position.set(rx, drumBaseY + 12.2, rz);
+    parl.add(pinnacle);
+
+    // Kupoladob megvilágított ablakai
+    const wAng = ang + Math.PI / 16;
+    const dWin = new THREE.Mesh(drumWinGeo, matWinWarm);
+    dWin.position.set(Math.cos(wAng) * 7.85, drumBaseY + 4.8, Math.sin(wAng) * 7.85);
+    dWin.rotation.y = -wAng + Math.PI / 2;
+    parl.add(dWin);
+  }
+
+  // Kupola körerkély párkány és magasított neoreneszánsz kupolahéj + arany bordák
+  const domeY = drumBaseY + 9.5;
+  const domeGallery = new THREE.Mesh(new THREE.CylinderGeometry(8.6, 8.4, 0.55, 24), matLimestone2);
+  domeGallery.position.set(0, domeY + 0.1, 0);
+  parl.add(domeGallery);
+
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(7.9, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2), matDomeMetal);
+  dome.scale.set(1, 1.38, 1);
+  dome.position.set(0, domeY, 0);
+  dome.castShadow = PARLIAMENT_CAST_SHADOW;
+  parl.add(dome);
+
+  const ribGeo = new THREE.TorusGeometry(7.95, 0.14, 6, 18, Math.PI / 2);
+  for (let i = 0; i < 16; i++) {
+    const ang = (i / 16) * Math.PI * 2;
+    const rib = new THREE.Mesh(ribGeo, matGold);
+    rib.scale.set(1, 1.38, 1);
+    rib.position.set(0, domeY, 0);
+    rib.rotation.y = ang;
+    parl.add(rib);
+  }
+
+  // Kupolalaterna és arany csillagcsúcs
+  const lanternY = domeY + 10.8;
+  const lantern = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 2.2, 4.8, 12), matLimestone);
+  lantern.position.set(0, lanternY + 2.4, 0);
+  parl.add(lantern);
+
+  const spire = new THREE.Mesh(new THREE.ConeGeometry(1.5, 9.5, 12), matGold);
+  spire.position.set(0, lanternY + 4.8 + 4.75, 0);
+  parl.add(spire);
+
+  const starFinial = new THREE.Mesh(new THREE.OctahedronGeometry(0.65, 0), matGold);
+  starFinial.position.set(0, lanternY + 4.8 + 9.8, 0);
+  parl.add(starFinial);
+
+  // Két magas központi huszártorony a kupola mellett
+  const centralTowerGeo = new THREE.CylinderGeometry(1.6, 1.9, 25, 12);
+  const centralConeGeo  = new THREE.ConeGeometry(2.3, 9.2, 12);
+  [-13.5, 13.5].forEach((tx) => {
+    const tw = new THREE.Mesh(centralTowerGeo, matLimestone);
+    tw.position.set(tx, 12.5, 9.5);
+    tw.castShadow = PARLIAMENT_CAST_SHADOW;
+    parl.add(tw);
+    const cone = new THREE.Mesh(centralConeGeo, matRoofCopper);
+    cone.position.set(tx, 29.6, 9.5);
+    cone.castShadow = PARLIAMENT_CAST_SHADOW;
+    parl.add(cone);
+    const fin = new THREE.Mesh(finialBallGeo, matGold);
+    fin.scale.setScalar(1.4);
+    fin.position.set(tx, 34.4, 9.5);
+    parl.add(fin);
+  });
+
+  // 6. KOSSUTH-TÉRI KLASSZIKUS KANDELÁBEREK A SÉTÁNY MENTÉN
+  const poleGeo = new THREE.CylinderGeometry(0.08, 0.14, 3.6, 8);
+  const globeGeo = new THREE.SphereGeometry(0.24, 10, 10);
+  [-32, -16, 16, 32].forEach((lx) => {
+    const lg = new THREE.Group();
+    lg.position.set(lx, 0.12, 22.8);
+    const pole = new THREE.Mesh(poleGeo, matLampPole);
+    pole.position.y = 1.8;
+    lg.add(pole);
+    const globe = new THREE.Mesh(globeGeo, matWinWarm);
+    globe.position.y = 3.72;
+    lg.add(globe);
+    parl.add(lg);
+  });
+
+  return parl;
+}
+
+// Távoli épület: az árnyékvetés ki van kapcsolva (a nap felől nézve az épület árnyéka a játéktértől elfelé esik, nem látszik).
+// A kapcsoló true-ra állításával az épület szerkezeti elemei újra vetnek árnyékot.
+const SCHOOL_CAST_SHADOW = false;
+
+function buildSchoolCampus(THREE) {
+  const campus = new THREE.Group();
+  campus.name = 'SchoolCampus';
+
+  const matWallCream = new THREE.MeshStandardMaterial({ color: 0xe8d5a3, roughness: 0.82 });
+  const matPilaster  = new THREE.MeshStandardMaterial({ color: 0xf0e1b8, roughness: 0.80 });
+  const matOchreTrim = new THREE.MeshStandardMaterial({ color: 0xd99b4e, roughness: 0.78 });
+  const matSideWall  = new THREE.MeshStandardMaterial({ color: 0xdfa958, roughness: 0.82 });
+  const matPlinth    = new THREE.MeshStandardMaterial({ color: 0x6e7348, roughness: 0.90 });
+  const matRoofRed   = new THREE.MeshStandardMaterial({ color: 0xb8523b, roughness: 0.72 });
+  const matRoofGreen = new THREE.MeshStandardMaterial({ color: 0x7a8c77, roughness: 0.75 });
+  const matWinFrame  = new THREE.MeshStandardMaterial({ color: 0xf4f6f8, roughness: 0.45 });
+  const matWinGlass  = new THREE.MeshStandardMaterial({ color: 0x263849, roughness: 0.20, metalness: 0.35 });
+  const matWinWarm   = new THREE.MeshStandardMaterial({ color: 0xf5d284, emissive: 0x5c3e0e, emissiveIntensity: 0.45, roughness: 0.35 });
+  const matWoodDoor  = new THREE.MeshStandardMaterial({ color: 0x4b2e1b, roughness: 0.65 });
+  const matBrass     = new THREE.MeshStandardMaterial({ color: 0xd9b24c, roughness: 0.30, metalness: 0.80 });
+  const matGrille    = new THREE.MeshStandardMaterial({ color: 0x22261c, roughness: 0.85 });
+  const matAsphalt   = new THREE.MeshStandardMaterial({ color: 0x4c5157, roughness: 0.92 });
+  const matSidewalk  = new THREE.MeshStandardMaterial({ color: 0xb8b5ad, roughness: 0.88 });
+  const matGrass     = new THREE.MeshStandardMaterial({ color: 0x4b6e3c, roughness: 0.95 });
+  const matShelter   = new THREE.MeshStandardMaterial({ color: 0x3b6144, roughness: 0.50, metalness: 0.30 });
+  const matBench     = new THREE.MeshStandardMaterial({ color: 0x8d4b27, roughness: 0.70 });
+  const matTrunk     = new THREE.MeshStandardMaterial({ color: 0x4e3928, roughness: 0.90 });
+  const matFoliage1  = new THREE.MeshStandardMaterial({ color: 0x2f5229, roughness: 0.88 });
+  const matFoliage2  = new THREE.MeshStandardMaterial({ color: 0x3f6935, roughness: 0.86 });
+  const matSignBlue  = new THREE.MeshStandardMaterial({ color: 0x1e5aa8, roughness: 0.45 });
+
+  // Megosztott egységkocka geometria
+  const unitBoxGeo = new THREE.BoxGeometry(1, 1, 1);
+
+  const box = (w, h, d, mat, x, y, z, parent = campus, cast = true) => {
+    const m = new THREE.Mesh(unitBoxGeo, mat);
+    m.scale.set(w, h, d);
+    m.position.set(x, y, z);
+    m.castShadow = SCHOOL_CAST_SHADOW && cast;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  };
+
+  const addWindow = (x, y, z, rotY, parent, isNarrow = false, warm = false) => {
+    const wg = new THREE.Group();
+    wg.position.set(x, y, z);
+    wg.rotation.y = rotY;
+    const w = isNarrow ? 0.78 : 1.38;
+    const h = 2.15;
+    box(w + 0.22, h + 0.22, 0.14, matOchreTrim, 0, 0, 0, wg, false);
+    box(w + 0.30, 0.12, 0.22, matPilaster, 0, -h / 2 - 0.10, 0.04, wg, false);
+    box(w, h, 0.18, matWinFrame, 0, 0, 0.02, wg, false);
+    box(w - 0.18, h - 0.18, 0.20, warm ? matWinWarm : matWinGlass, 0, 0, 0.03, wg, false);
+    box(0.07, h - 0.12, 0.22, matWinFrame, 0, 0, 0.04, wg, false);
+    box(w - 0.12, 0.07, 0.22, matWinFrame, 0, 0.32, 0.04, wg, false);
+    parent.add(wg);
+  };
+
+  // 1. FŐSZÁRNY + TIMPANONOS FŐBEJÁRAT + MAGYAR ZÁSZLÓ
+  const mainW = 30.0, mainD = 11.2, plinthH = 1.35, wallH = 8.4;
+  box(mainW + 0.3, plinthH, mainD + 0.3, matPlinth, 0, plinthH / 2, 0);
+  box(mainW, 0.24, mainD + 0.45, matPilaster, 0, plinthH + 0.12, 0);
+  box(mainW, wallH, mainD, matWallCream, 0, plinthH + wallH / 2, 0);
+  // Emeletközi övpárkány és főpárkány
+  box(mainW + 0.35, 0.22, mainD + 0.35, matPilaster, 0, plinthH + wallH * 0.50, 0);
+  box(mainW + 0.5, 0.34, mainD + 0.5, matPilaster, 0, plinthH + wallH + 0.17, 0);
+
+  // Kiugró középrizalit a főbejáratnál
+  const bayW = 5.4;
+  box(bayW, plinthH, 0.45, matPlinth, 1.8, plinthH / 2, mainD / 2 + 0.22);
+  box(bayW, wallH, 0.40, matPilaster, 1.8, plinthH + wallH / 2, mainD / 2 + 0.20);
+  // Díszítő pilaszterek a bejárati rizalit szélein és a kapu mellett
+  [-0.65, 0.55, 3.05, 4.25].forEach((px) => {
+    box(0.36, wallH, 0.16, matOchreTrim, px, plinthH + wallH / 2, mainD / 2 + 0.42);
+  });
+
+  const pedShape = new THREE.Shape();
+  pedShape.moveTo(-2.9, 0);
+  pedShape.lineTo(2.9, 0);
+  pedShape.lineTo(0, 1.35);
+  pedShape.closePath();
+  const pediment = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(pedShape, { depth: 0.48, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.06 }),
+    matPilaster
+  );
+  pediment.position.set(1.8, plinthH + 4.35, mainD / 2 + 0.12);
+  pediment.castShadow = SCHOOL_CAST_SHADOW;
+  campus.add(pediment);
+
+  // Timpanon díszcímere, felülvilágító és kétszárnyú fa főkapu lépcsővel
+  box(1.1, 0.65, 0.16, matOchreTrim, 1.8, plinthH + 4.82, mainD / 2 + 0.62);
+  box(2.1, 0.65, 0.24, matWinWarm, 1.8, plinthH + 3.85, mainD / 2 + 0.38);
+  box(2.1, 3.45, 0.26, matWoodDoor, 1.8, plinthH + 1.72, mainD / 2 + 0.36);
+  // Kapu középosztó és rézkilincsek
+  box(0.10, 3.45, 0.30, matOchreTrim, 1.8, plinthH + 1.72, mainD / 2 + 0.39);
+  box(0.08, 0.26, 0.12, matBrass, 1.62, plinthH + 1.55, mainD / 2 + 0.52, campus, false);
+  box(0.08, 0.26, 0.12, matBrass, 1.98, plinthH + 1.55, mainD / 2 + 0.52, campus, false);
+
+  // Bejárati kőlépcsők a járdától a lábazat szintjéig
+  for (let st = 0; st < 4; st++) {
+    const sh = (st + 1) * (plinthH / 4);
+    box(3.1 - st * 0.15, sh, 0.42, matSidewalk, 1.8, sh / 2, mainD / 2 + 1.65 - st * 0.36);
+  }
+
+  // Magyar nemzeti zászló arany csúcsdísszel
+  const flagGroup = new THREE.Group();
+  flagGroup.position.set(2.15, plinthH + 6.2, mainD / 2 + 0.55);
+  flagGroup.rotation.z = -0.55;
+  box(0.06, 1.85, 0.06, matWinFrame, 0, 0.92, 0, flagGroup);
+  const flagTip = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), matBrass);
+  flagTip.position.y = 1.88;
+  flagGroup.add(flagTip);
+  box(0.95, 0.20, 0.03, new THREE.MeshStandardMaterial({ color: 0xce2939 }), 0.50, 1.65, 0, flagGroup);
+  box(0.95, 0.20, 0.03, matWinFrame, 0.50, 1.45, 0, flagGroup);
+  box(0.95, 0.20, 0.03, new THREE.MeshStandardMaterial({ color: 0x477050 }), 0.50, 1.25, 0, flagGroup);
+  campus.add(flagGroup);
+
+  // Főhomlokzati és hátsó ablakok, pilaszterek és pinceablak-rácsok
+  [-12.2, -9.2, -6.2, -3.2, 6.4, 9.4, 12.4].forEach((bx, idx) => {
+    addWindow(bx, plinthH + 2.15, mainD / 2 + 0.02, 0, campus, false, idx % 3 === 1);
+    addWindow(bx, plinthH + 6.15, mainD / 2 + 0.02, 0, campus, false, false);
+    box(1.55, 1.15, 0.10, matOchreTrim, bx, plinthH + 4.15, mainD / 2 + 0.04);
+    box(0.45, wallH, 0.14, matPilaster, bx - 1.45, plinthH + wallH / 2, mainD / 2 + 0.05);
+    box(0.95, 0.52, 0.12, matGrille, bx, plinthH * 0.52, mainD / 2 + 0.14);
+  });
+  // Hátsó főszárny ablakai (az oldalszárnytól balra eső szakaszon)
+  [-12.2, -9.2, -6.2, -3.2].forEach((bx) => {
+    addWindow(bx, plinthH + 2.15, -mainD / 2 - 0.02, Math.PI, campus, false, false);
+    addWindow(bx, plinthH + 6.15, -mainD / 2 - 0.02, Math.PI, campus, false, false);
+  });
+  [0.75, 1.80, 2.85].forEach((nx) => addWindow(nx, plinthH + 6.35, mainD / 2 + 0.22, 0, campus, true, true));
+  [-2.6, 2.6].forEach((oz) => {
+    addWindow(mainW / 2 + 0.02, plinthH + 2.15, oz, Math.PI / 2, campus, false);
+    addWindow(mainW / 2 + 0.02, plinthH + 6.15, oz, Math.PI / 2, campus, false);
+    addWindow(-mainW / 2 - 0.02, plinthH + 2.15, oz, -Math.PI / 2, campus, false);
+    addWindow(-mainW / 2 - 0.02, plinthH + 6.15, oz, -Math.PI / 2, campus, false);
+  });
+
+  // Magastető és kémények fedlappal
+  const roofH = 4.2;
+  const roofGeo = new THREE.CylinderGeometry(8.5, 16.4, roofH, 4, 1);
+  roofGeo.rotateY(Math.PI / 4);
+  const roofMesh = new THREE.Mesh(roofGeo, matRoofRed);
+  roofMesh.scale.set(1.36, 1.0, 0.54);
+  roofMesh.position.set(0, plinthH + wallH + 0.34 + roofH / 2, 0);
+  roofMesh.castShadow = SCHOOL_CAST_SHADOW;
+  campus.add(roofMesh);
+
+  [-6.5, 6.5].forEach((cx) => {
+    const chimY = plinthH + wallH + roofH + 0.35;
+    box(0.85, 1.8, 0.85, matRoofRed, cx, chimY, -0.4);
+    box(1.05, 0.16, 1.05, matPilaster, cx, chimY + 0.96, -0.4);
+  });
+
+  // 2. BAL SAROKTORONY KÚPOS TETŐVEL, PÁRKÁNYOKKAL, ABLAKOKKAL ÉS CSÚCSDÍSSZEL
+  const towerX = -mainW / 2 - 1.1, towerZ = -mainD / 2 + 1.2, towerR = 2.45;
+  const cylPlinth = new THREE.Mesh(new THREE.CylinderGeometry(towerR + 0.14, towerR + 0.14, plinthH, 20), matPlinth);
+  cylPlinth.position.set(towerX, plinthH / 2, towerZ);
+  campus.add(cylPlinth);
+
+  const cylPlinthCap = new THREE.Mesh(new THREE.CylinderGeometry(towerR + 0.22, towerR + 0.22, 0.22, 20), matPilaster);
+  cylPlinthCap.position.set(towerX, plinthH + 0.11, towerZ);
+  campus.add(cylPlinthCap);
+
+  const cylWall = new THREE.Mesh(new THREE.CylinderGeometry(towerR, towerR, wallH + 0.6, 20), matWallCream);
+  cylWall.position.set(towerX, plinthH + (wallH + 0.6) / 2, towerZ);
+  cylWall.castShadow = SCHOOL_CAST_SHADOW;
+  campus.add(cylWall);
+
+  const cylCornice = new THREE.Mesh(new THREE.CylinderGeometry(towerR + 0.28, towerR + 0.12, 0.32, 20), matPilaster);
+  cylCornice.position.set(towerX, plinthH + wallH + 0.6, towerZ);
+  campus.add(cylCornice);
+
+  // Saroktorony ablakai két szinten
+  [Math.PI * 0.75, Math.PI, -Math.PI * 0.75].forEach((ang) => {
+    const wx = towerX + Math.sin(ang) * (towerR + 0.02);
+    const wz = towerZ + Math.cos(ang) * (towerR + 0.02);
+    addWindow(wx, plinthH + 2.3, wz, ang, campus, true, false);
+    addWindow(wx, plinthH + 6.3, wz, ang, campus, true, true);
+  });
+
+  const coneH = 4.9;
+  const coneRoof = new THREE.Mesh(new THREE.ConeGeometry(towerR + 0.35, coneH, 20), matRoofRed);
+  coneRoof.position.set(towerX, plinthH + wallH + 0.75 + coneH / 2, towerZ);
+  coneRoof.castShadow = SCHOOL_CAST_SHADOW;
+  campus.add(coneRoof);
+
+  const towerFinial = new THREE.Mesh(new THREE.ConeGeometry(0.14, 1.3, 8), matBrass);
+  towerFinial.position.set(towerX, plinthH + wallH + 0.75 + coneH + 0.6, towerZ);
+  campus.add(towerFinial);
+
+  // 3. OLDALSZÁRNY ZÖLD TETŐVEL, KÉTOLDALI ABLAKOKKAL ÉS HÁTSÓ MŰHELYSZÁRNNYAL
+  const sideW = 11.4, sideD = 18.5, sideH = 7.6, sideX = 4.2, sideZ = -mainD / 2 - sideD / 2 + 0.4;
+  box(sideW + 0.2, plinthH, sideD, matPlinth, sideX, plinthH / 2, sideZ);
+  box(sideW, sideH, sideD, matSideWall, sideX, plinthH + sideH / 2, sideZ);
+  box(sideW + 0.7, 0.55, sideD + 0.7, matRoofGreen, sideX, plinthH + sideH + 0.28, sideZ);
+  // Alacsony kontyolt tetőfelépítmény az oldalszárnyon
+  const sideRoofGeo = new THREE.CylinderGeometry(2.8, 6.2, 2.1, 4, 1);
+  sideRoofGeo.rotateY(Math.PI / 4);
+  const sideRoof = new THREE.Mesh(sideRoofGeo, matRoofGreen);
+  sideRoof.scale.set(1.28, 1.0, 2.08);
+  sideRoof.position.set(sideX, plinthH + sideH + 0.55 + 1.05, sideZ);
+  sideRoof.castShadow = SCHOOL_CAST_SHADOW;
+  campus.add(sideRoof);
+
+  [-3.2, -6.4, -9.6, -12.8, -16.0].forEach((wz) => {
+    // Jobb oldali ablaksor (+X)
+    addWindow(sideX + sideW / 2 + 0.02, plinthH + 1.9, wz, Math.PI / 2, campus, false);
+    addWindow(sideX + sideW / 2 + 0.02, plinthH + 5.4, wz, Math.PI / 2, campus, false);
+    // Bal oldali udvari ablaksor (-X)
+    addWindow(sideX - sideW / 2 - 0.02, plinthH + 1.9, wz, -Math.PI / 2, campus, false);
+    addWindow(sideX - sideW / 2 - 0.02, plinthH + 5.4, wz, -Math.PI / 2, campus, false);
+  });
+
+  // Hátsó tanműhely / kazánház melléképület ajtóval és ablakkal
+  const annexX = sideX + 1.5, annexZ = sideZ - sideD / 2 - 2.6;
+  box(6.2, 3.6, 5.4, matWallCream, annexX, 1.8, annexZ);
+  box(6.6, 0.4, 5.8, matRoofGreen, annexX, 3.8, annexZ);
+  box(1.3, 2.3, 0.16, matWoodDoor, annexX - 1.4, 1.15, annexZ - 2.72);
+  addWindow(annexX + 1.3, 1.9, annexZ - 2.72, Math.PI, campus, false);
+
+  // 4. ELŐTÉR: JÁRDA, ÚTTEST ZEBRA- ÉS FELEZŐVONALLAL, BUSZMEGÁLLÓ, PAD, SPORTUDVAR ÉS FÁK
+  box(44, 0.14, 3.4, matSidewalk, 0, 0.07, mainD / 2 + 2.4, campus, false);
+  box(44, 0.10, 6.5, matAsphalt, 0, 0.05, mainD / 2 + 7.4, campus, false);
+
+  // Úttest felezővonal és gyalogátkelő (zebra) az iskola előtt
+  for (let rx = -19; rx <= 19; rx += 4.2) {
+    if (Math.abs(rx - 1.8) > 2.4) {
+      box(2.1, 0.02, 0.16, matWinFrame, rx, 0.11, mainD / 2 + 7.4, campus, false);
+    }
+  }
+  for (let zx = 0.2; zx <= 3.4; zx += 0.8) {
+    box(0.42, 0.02, 5.2, matWinFrame, zx, 0.11, mainD / 2 + 7.4, campus, false);
+  }
+
+  // Buszmegálló váró, pad és megállótábla
+  const busX = -4.6, busZ = mainD / 2 + 2.1;
+  box(3.4, 0.16, 1.45, matRoofGreen, busX, 2.35, busZ);
+  [-1.6, 1.6].forEach((px) => [-0.6, 0.6].forEach((pz) => box(0.10, 2.35, 0.10, matShelter, busX + px, 1.18, busZ + pz)));
+  box(3.2, 1.9, 0.06, matWinGlass, busX, 1.2, busZ - 0.62);
+  box(0.65, 0.85, 0.08, matWinFrame, busX - 1.1, 1.35, busZ - 0.56, campus, false);
+  box(2.2, 0.12, 0.48, matBench, busX + 2.9, 0.52, busZ + 0.1);
+  // Buszmegálló oszlop kék táblával
+  box(0.08, 2.9, 0.08, matShelter, busX - 2.3, 1.45, busZ + 0.55);
+  box(0.45, 0.55, 0.06, matSignBlue, busX - 2.3, 2.65, busZ + 0.55);
+
+  // Sportudvar felfestett pályavonalakkal és kosárlabdapalánkokkal
+  const courtX = -2.0, courtZ = mainD / 2 + 19.5;
+  box(26, 0.04, 18, matGrass, courtX, 0.02, courtZ, campus, false);
+  box(22, 0.08, 14, matSidewalk, courtX, 0.04, courtZ, campus, false);
+  // Fehér pályavonalak (oldalvonalak, alapvonalak, középvonal)
+  box(20.4, 0.02, 0.14, matWinFrame, courtX, 0.09, courtZ - 6.2, campus, false);
+  box(20.4, 0.02, 0.14, matWinFrame, courtX, 0.09, courtZ + 6.2, campus, false);
+  box(0.14, 0.02, 12.54, matWinFrame, courtX - 10.2, 0.09, courtZ, campus, false);
+  box(0.14, 0.02, 12.54, matWinFrame, courtX + 10.2, 0.09, courtZ, campus, false);
+  box(0.14, 0.02, 12.4, matWinFrame, courtX, 0.09, courtZ, campus, false);
+  // Két kosárlabdapalánk a pálya két végén
+  [-10.6, 10.6].forEach((hx) => {
+    const dir = hx < 0 ? 1 : -1;
+    box(0.14, 3.4, 0.14, matShelter, courtX + hx, 1.7, courtZ);
+    box(0.08, 1.05, 1.55, matWinFrame, courtX + hx + dir * 0.35, 3.05, courtZ);
+    box(0.45, 0.06, 0.45, matRoofRed, courtX + hx + dir * 0.62, 2.75, courtZ, campus, false);
+  });
+
+  // Lombozott fák (többrétegű koronával)
+  const trunkGeo  = new THREE.CylinderGeometry(0.28, 0.42, 3.2, 8);
+  const crownGeo1 = new THREE.DodecahedronGeometry(2.4, 1);
+  const crownGeo2 = new THREE.DodecahedronGeometry(1.75, 1);
+
+  [
+    [-19.5, -2.0, 1.25], [-18.5, 4.5, 1.10], [-14.0, 11.5, 1.05],
+    [17.5, -1.5, 1.30], [18.0, -8.5, 1.15], [13.5, -17.5, 1.20],
+    [-6.0, -14.5, 1.35], [-11.5, -19.0, 1.25]
+  ].forEach(([tx, tz, sc], idx) => {
+    const tg = new THREE.Group();
+    tg.position.set(tx, 0, tz);
+    tg.scale.setScalar(sc);
+
+    const trunk = new THREE.Mesh(trunkGeo, matTrunk);
+    trunk.position.y = 1.6;
+    trunk.castShadow = SCHOOL_CAST_SHADOW;
+    tg.add(trunk);
+
+    const primaryMat = idx % 2 === 0 ? matFoliage1 : matFoliage2;
+    const secondaryMat = idx % 2 === 0 ? matFoliage2 : matFoliage1;
+
+    const crownMain = new THREE.Mesh(crownGeo1, primaryMat);
+    crownMain.position.y = 4.5;
+    crownMain.castShadow = SCHOOL_CAST_SHADOW;
+    tg.add(crownMain);
+
+    const crownSide = new THREE.Mesh(crownGeo2, secondaryMat);
+    crownSide.position.set(0.95, 5.1, 0.55);
+    crownSide.castShadow = SCHOOL_CAST_SHADOW;
+    tg.add(crownSide);
+
+    campus.add(tg);
+  });
+
+  return campus;
+}
+
+// ===== HÁTTÉREPÜLETEK: integráció, ütközés, draw-call és árnyék-optimalizálás (buildings-environment.js) =====
+// Az építők: buildParliamentBuilding(THREE) (parliament-3d.js), buildSchoolCampus(THREE) (school-campus.js).
+// Ez a modul: (1) a két épületet ugyanarra a központi helyszínre teszi (vagy kombinált elrendezésbe),
+// (2) a statikus dobozokat összevonja (kevesebb draw call), (3) AABB-ütközési listát épít a szerkezeti elemekből,
+// (4) az árnyékvetést csak a szerkezeti elemekre engedi, (5) kezeli a láthatóságot és a kamera-ütközést.
+
+const BLDG_SITE = { x: 0, z: -122 };                                              // a központi helyszín (a korábbi Országház helye)
+const BLDG_BOTH = { parliament: { x: -70, z: -122 }, school: { x: 70, z: -122 } }; // kombinált mód: egymás mellett
+const BLDG = { roots: {}, mode: 'parliament', colliders: [], stats: { drawBefore: 0, drawAfter: 0, colliders: 0, shadowCasters: 0, frozen: 0 } };
+
+// ---------- egységkocka (36 csúcs, ±0.5), saját magunk generáljuk: nem függ a THREE-geometriák belső formájától ----------
+const UNIT_CUBE = (() => {
+  const P = [], N = [];
+  const faces = [                                   // [normál, tengely a, tengely b]
+    [[1, 0, 0], [0, 1, 0], [0, 0, 1]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]],
+    [[0, 1, 0], [0, 0, 1], [1, 0, 0]], [[0, -1, 0], [1, 0, 0], [0, 0, 1]],
+    [[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[0, 0, -1], [0, 1, 0], [1, 0, 0]]
+  ];
+  for (const [n, a, b] of faces) {
+    const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s1, s2]) => [0, 1, 2].map(i => 0.5 * (n[i] + s1 * a[i] + s2 * b[i])));
+    let tris = [[0, 1, 2], [0, 2, 3]];
+    for (const [i0, i1, i2] of tris) {
+      let v = [c[i0], c[i1], c[i2]];
+      const e1 = [0, 1, 2].map(k => v[1][k] - v[0][k]), e2 = [0, 1, 2].map(k => v[2][k] - v[0][k]);
+      const cr = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+      if (cr[0] * n[0] + cr[1] * n[1] + cr[2] * n[2] < 0) v = [v[0], v[2], v[1]];   // a lap kifelé nézzen
+      for (const p of v) { P.push(p[0], p[1], p[2]); N.push(n[0], n[1], n[2]); }
+    }
+  }
+  return { pos: P, nrm: N };
+})();
+
+// ---------- affin transzformáció: { L: 3x3 (sorfolytonos), t: [x,y,z] } ----------
+const AFF_ID = { L: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] };
+function mul3(A, B) {
+  const r = new Array(9);
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+    r[i * 3 + j] = A[i * 3] * B[j] + A[i * 3 + 1] * B[3 + j] + A[i * 3 + 2] * B[6 + j];
+  }
+  return r;
+}
+function compose(A, B) {                                   // A ∘ B
+  const L = mul3(A.L, B.L);
+  const t = [0, 1, 2].map(i => A.L[i * 3] * B.t[0] + A.L[i * 3 + 1] * B.t[1] + A.L[i * 3 + 2] * B.t[2] + A.t[i]);
+  return { L, t };
+}
+// a three.js 'XYZ' Euler-sorrend: R = Rx · Ry · Rz; a skálázás a tengelyekre hat (R · S)
+function nodeAffine(o) {
+  const cx = Math.cos(o.rotation.x), sx = Math.sin(o.rotation.x);
+  const cy = Math.cos(o.rotation.y), sy = Math.sin(o.rotation.y);
+  const cz = Math.cos(o.rotation.z), sz = Math.sin(o.rotation.z);
+  const Rx = [1, 0, 0, 0, cx, -sx, 0, sx, cx], Ry = [cy, 0, sy, 0, 1, 0, -sy, 0, cy], Rz = [cz, -sz, 0, sz, cz, 0, 0, 0, 1];
+  const R = mul3(mul3(Rx, Ry), Rz);
+  const sc = [o.scale.x, o.scale.y, o.scale.z];
+  const L = R.map((v, k) => v * sc[k % 3]);                // oszloponként a skála: L[i][j] = R[i][j] · s[j]
+  return { L, t: [o.position.x, o.position.y, o.position.z] };
+}
+function applyAff(A, p) {
+  return [0, 1, 2].map(i => A.L[i * 3] * p[0] + A.L[i * 3 + 1] * p[1] + A.L[i * 3 + 2] * p[2] + A.t[i]);
+}
+// normál-transzformáció: cofaktor-mátrix (a nemuniform skálánál a helyes irány), a det előjelével
+function applyNormal(L, n) {
+  const [a, b, c, d, e, f, g, h, i] = L;
+  const det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+  const cof = [e * i - f * h, -(d * i - f * g), d * h - e * g, -(b * i - c * h), a * i - c * g, -(a * h - b * g), b * f - c * e, -(a * f - c * d), a * e - b * d];
+  const s = det < 0 ? -1 : 1;
+  const r = [0, 1, 2].map(k => s * (cof[k * 3] * n[0] + cof[k * 3 + 1] * n[1] + cof[k * 3 + 2] * n[2]));
+  const len = Math.hypot(r[0], r[1], r[2]) || 1;
+  return [r[0] / len, r[1] / len, r[2] / len];
+}
+
+// bejárás: minden gyermekre a gyökérhez képesti affin transzformáció
+function walkMeshes(o, A, fn) {
+  for (const c of o.children) {
+    const Ac = compose(A, nodeAffine(c));
+    if (c.isMesh) fn(c, Ac);
+    walkMeshes(c, Ac, fn);
+  }
+}
+function countMeshes(root) { let n = 0; walkMeshes(root, AFF_ID, () => n++); return n; }
+
+// egy építő kimenetének feldolgozása: összevonás + ütközési lista + árnyék-szűrés
+function optimizeBuilding(root) {
+  const boxes = [], cylinders = [];
+  walkMeshes(root, AFF_ID, (m, A) => {
+    const g = m.geometry, p = g && g.parameters;
+    if (g && g.type === 'BoxGeometry' && p && p.width === 1 && p.height === 1 && p.depth === 1) boxes.push({ m, A });
+    else if (g && p && (g.type === 'CylinderGeometry' || g.type === 'ConeGeometry')) cylinders.push({ m, A, p });
+  });
+
+  // ütközési dobozok (világ-összetevő a gyökérhez képest) és a szerkezeti szűrő
+  const colliders = [];
+  const isStructural = (w, h, d) => Math.min(w, d) >= 0.5 && h >= 0.3;   // fal, oszlop, lépcsőfok: vastag és nem vékony díszelem
+  const groups = new Map();
+  const matId = mat => { if (mat.__bid === undefined) mat.__bid = Object.keys(matIds).length; matIds[mat.__bid] = mat; return mat.__bid; };
+  const matIds = {};
+  for (const { m, A } of boxes) {
+    const pos = [], nrm = [];
+    let minX = Infinity, minY = Infinity, minZ = Infinity, maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+    for (let v = 0; v < UNIT_CUBE.pos.length; v += 3) {
+      const q = applyAff(A, [UNIT_CUBE.pos[v], UNIT_CUBE.pos[v + 1], UNIT_CUBE.pos[v + 2]]);
+      pos.push(q[0], q[1], q[2]);
+      const nn = applyNormal(A.L, [UNIT_CUBE.nrm[v], UNIT_CUBE.nrm[v + 1], UNIT_CUBE.nrm[v + 2]]);
+      nrm.push(nn[0], nn[1], nn[2]);
+      minX = Math.min(minX, q[0]); maxX = Math.max(maxX, q[0]);
+      minY = Math.min(minY, q[1]); maxY = Math.max(maxY, q[1]);
+      minZ = Math.min(minZ, q[2]); maxZ = Math.max(maxZ, q[2]);
+    }
+    const structural = isStructural(maxX - minX, maxY - minY, maxZ - minZ);
+    if (structural) colliders.push({ x: (minX + maxX) / 2, z: (minZ + maxZ) / 2, hx: (maxX - minX) / 2, hz: (maxZ - minZ) / 2, y0: minY, y1: maxY });
+    const cast = BLDG_CAST_SHADOW && structural && m.castShadow;              // árnyékvetés csak a szerkezeti elemeknek
+    const key = matId(m.material) + '|' + (cast ? 1 : 0) + '|' + (m.receiveShadow ? 1 : 0);
+    if (!groups.has(key)) groups.set(key, { mat: m.material, cast, pos: [], nrm: [] });
+    const G = groups.get(key);
+    for (const x of pos) G.pos.push(x);
+    for (const x of nrm) G.nrm.push(x);
+  }
+  // hengeres / kúpos elemek (oszlopok, tornyok, tetők): AABB az eredeti geometria paramétereiből
+  for (const { m, A, p } of cylinders) {
+    const r = Math.max(p.radiusTop || 0, p.radiusBottom || 0, p.radius || 0), h = p.height || 0;
+    if (r < 0.3 || h < 1) continue;
+    let minX = Infinity, minY = Infinity, minZ = Infinity, maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+      const q = applyAff(A, [sx * r, sy * h / 2, sz * r]);
+      minX = Math.min(minX, q[0]); maxX = Math.max(maxX, q[0]); minY = Math.min(minY, q[1]); maxY = Math.max(maxY, q[1]);
+      minZ = Math.min(minZ, q[2]); maxZ = Math.max(maxZ, q[2]);
+    }
+    colliders.push({ x: (minX + maxX) / 2, z: (minZ + maxZ) / 2, hx: (maxX - minX) / 2, hz: (maxZ - minZ) / 2, y0: minY, y1: maxY });
+  }
+
+  // egyéb geometriák (kupola, timpanon, nem egységkocka támpillérek, fák): befoglaló doboz a valódi geometriából
+  walkMeshes(root, AFF_ID, (m, A) => {
+    const g = m.geometry;
+    if (!g || !g.attributes || !g.attributes.position || !g.computeBoundingBox) return;
+    const gp = g.parameters;
+    if (g.type === 'CylinderGeometry' || g.type === 'ConeGeometry') return;                         // külön ágon kezelve
+    if (g.type === 'BoxGeometry' && gp && gp.width === 1 && gp.height === 1 && gp.depth === 1) return;   // egységkocka: összevonva, külön ágon kezelve
+    if (g.type === 'TorusGeometry') return;                                                          // kupola-bordák: a kupola egyetlen gömb-ütközőjét használjuk
+    g.computeBoundingBox();
+    const b = g.boundingBox;
+    if (!b) return;
+    let minX = Infinity, minY = Infinity, minZ = Infinity, maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+    for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) {
+      const q = applyAff(A, [x, y, z]);
+      minX = Math.min(minX, q[0]); maxX = Math.max(maxX, q[0]); minY = Math.min(minY, q[1]); maxY = Math.max(maxY, q[1]);
+      minZ = Math.min(minZ, q[2]); maxZ = Math.max(maxZ, q[2]);
+    }
+    if (Math.min(maxX - minX, maxZ - minZ) < 0.3 || maxY - minY < 0.5) return;   // a vékony díszelemek nem ütköznek
+    colliders.push({ x: (minX + maxX) / 2, z: (minZ + maxZ) / 2, hx: (maxX - minX) / 2, hz: (maxZ - minZ) / 2, y0: minY, y1: maxY });
+  });
+
+  // a régi, egyedi dobozok eltávolítása és az összevont csoportok hozzáadása
+  for (const { m } of boxes) if (m.parent) m.parent.remove(m);
+  let shadowCasters = 0;
+  for (const G of groups.values()) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(G.pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(G.nrm, 3));
+    const mesh = new THREE.Mesh(geo, G.mat);
+    mesh.castShadow = G.cast; mesh.receiveShadow = true;
+    if (G.cast) shadowCasters++;
+    root.add(mesh);
+  }
+  return { colliders, shadowCasters };
+}
+
+// ---------- statikus épületek: befagyasztott mátrixok és árnyékfogadás-kapcsoló ----------
+// A távoli épületek soha nem mozognak: a helyi mátrix egyszer kiszámolódik, utána a három.js nem számolja újra képkockánként.
+// A gyökér (root) mátrixa marad automatikus, mert a helyszín-váltás mozgatja; a gyerekek világmátrixa a gyökér mozgatásakor így is frissül.
+// BLDG_RECEIVE_SHADOW: false esetén az épület-meshek nem mintavételezik az árnyéktérképet. Az árnyékkamera fényirány szerint ferde,
+// ezért az épületek elülső, alsó része részben még a tartományába eshet (ld. árnyék-audit); visszakapcsolás: true.
+const BLDG_RECEIVE_SHADOW = false;
+// BLDG_CAST_SHADOW: false esetén egyetlen épület-mesh sem vet árnyékot (a shadow pass kihagyja őket). A nap (45,75,40) → (0,0,-25) irányból világít,
+// így a z = -122-n álló épületek árnyéka a játéktértől elfelé, a háttér felé esik. true: a szerkezeti elemek újra vetnek (a forrásmodulok kapcsolóival együtt).
+const BLDG_CAST_SHADOW = false;
+function freezeStatic(root) {
+  if (!root.traverse) return 0;
+  let frozen = 0;
+  root.traverse(o => {
+    if (o === root) return;
+    if (o.updateMatrix) o.updateMatrix();
+    o.matrixAutoUpdate = false;
+    frozen++;
+    if ((o.isMesh || o.geometry) && !BLDG_RECEIVE_SHADOW) o.receiveShadow = false;
+    if ((o.isMesh || o.geometry) && !BLDG_CAST_SHADOW) o.castShadow = false;
+  });
+  return frozen;
+}
+
+// ---------- felépítés: mindkét épület egyszer, a helyszín-váltás csak láthatóságot és pozíciót állít ----------
+function buildBackgroundBuildings() {
+  const sets = { parliament: buildParliamentBuilding(THREE), school: buildSchoolCampus(THREE) };
+  for (const name of ['parliament', 'school']) {
+    const root = sets[name];
+    root.name = name === 'parliament' ? 'ParliamentBuilding' : 'SchoolCampus';
+    scene.add(root);
+    const before = countMeshes(root);
+    const { colliders, shadowCasters } = optimizeBuilding(root);
+    BLDG.roots[name] = { root, colliders };
+    BLDG.stats.drawBefore += before;
+    BLDG.stats.drawAfter += countMeshes(root);
+    BLDG.stats.shadowCasters += shadowCasters;
+    BLDG.stats.frozen += freezeStatic(root);
+  }
+}
+
+// Helyszín-mód: 'parliament' | 'school' (mindkettő a központi helyen, egyszerre csak az egyik látszik) | 'both' (kombinált, egymás mellett)
+function setBuildingMode(mode) {
+  if (!BLDG.roots.parliament) return;
+  if (mode !== 'parliament' && mode !== 'school' && mode !== 'both') mode = 'parliament';
+  BLDG.mode = mode;
+  BLDG.colliders = [];
+  for (const name of ['parliament', 'school']) {
+    const { root, colliders } = BLDG.roots[name];
+    const p = mode === 'both' ? BLDG_BOTH[name] : BLDG_SITE;
+    root.position.set(p.x, 0, p.z);
+    root.visible = mode === 'both' || mode === name;
+    if (root.visible) for (const c of colliders) BLDG.colliders.push({ x: c.x + p.x, z: c.z + p.z, hx: c.hx, hz: c.hz, y0: c.y0, y1: c.y1 });
+  }
+  BLDG.stats.colliders = BLDG.colliders.length;
+}
+
+// Szakasz–doboz metszés (AABB, slab-módszer). Visszaad t ∈ (0,1] belépési paramétert, vagy −1-et.
+function segBoxT(ox, oy, oz, dx, dy, dz, c) {
+  let t0 = 0, t1 = 1;
+  const axes = [[ox, dx, c.x - c.hx, c.x + c.hx], [oy, dy, c.y0, c.y1], [oz, dz, c.z - c.hz, c.z + c.hz]];
+  for (const [o, d, lo, hi] of axes) {
+    if (Math.abs(d) < 1e-9) { if (o < lo || o > hi) return -1; continue; }
+    let a = (lo - o) / d, b = (hi - o) / d;
+    if (a > b) { const tmp = a; a = b; b = tmp; }
+    t0 = Math.max(t0, a); t1 = Math.min(t1, b);
+    if (t0 > t1) return -1;
+  }
+  return t0 > 0 ? t0 : -1;                              // ha a célpont már a dobozban van, nem húzzuk vissza
+}
+// Kamera-ütközés: a célpont (orbit.target) és a kamera közti szakaszon az első szerkezeti akadály elé húzza a kamerát
+function clampCameraToBuildings(cam, target) {
+  if (!BLDG.colliders.length) return;
+  const dx = cam.x - target.x, dy = cam.y - target.y, dz = cam.z - target.z;
+  let best = 1;
+  for (const c of BLDG.colliders) {
+    const t = segBoxT(target.x, target.y, target.z, dx, dy, dz, c);
+    if (t >= 0 && t < best) best = t;
+  }
+  if (best < 1) {
+    const k = Math.max(0.05, best - 0.02);
+    cam.set(target.x + dx * k, target.y + dy * k, target.z + dz * k);
+  }
+}
+
+buildBackgroundBuildings();
+setBuildingMode('parliament');
+
+// ===== FÖLD ALATTI PÁRBAJ-ARÉNA (underground-arena.js) =====
+// Alaphelyzetben láthatatlan (visible = false): a láthatatlan csoport sem a renderelőbe, sem a fénykezelésbe nem kerül,
+// és a párbaj-ütközések, lövedékek és a párbaj-frissítés csak DUEL módban futnak. A három függvény:
+//   showUndergroundArena()  – megjeleníti az arénát, véletlen (de spawn-tiszta) elrendezést választ, és visszaadja az indexét
+//   hideUndergroundArena()  – újra elrejti (párbaj vége után, sakk / főmenü)
+//   spawnLaneClear(idx)     – igaz, ha a két spawn-pont előtti sáv az adott elrendezésben szabad
+let arenaVisible = false;
+// Padló: y = GY (-11), mennyezet: y = -2 (a tartógerendák alja). Sakk módban láthatatlan.
+const arenaObstacles = [];                  // a teljes ütközési lista (falak + aktuális elrendezés)
+const arenaWallObs = [], arenaLayoutObs = [];
+const undergroundArena = new THREE.Group();
+undergroundArena.visible = false;
+scene.add(undergroundArena);
+const arenaLayoutGroup = new THREE.Group();
+undergroundArena.add(arenaLayoutGroup);
+// 4 fedezék-elrendezés: [dx, dz, szél, mély, magasság] a közép-ponttól; ramps = csak látványos lejtők
+const ARENA_LAYOUTS = [
+  { name: 'Bunker', color: 0x6b6558, items: [[-3.6, -5, 3.4, 1, 2.6], [3.6, -5, 3.4, 1, 2.6], [-5, -1, 1, 7, 2.6], [5, -1, 1, 7, 2.6], [-3.6, 4, 2.2, 1, 2.6], [3.6, 4, 2.2, 1, 2.6]   /* a spawn-sáv (|x| ≤ 1.8) szabad */, [-6, 8.5, 3, 1.2, 2.2]] },
+  { name: 'Raktárcsarnok', color: 0x8a6d4b, items: [[-7, -6, 3, 3, 2.2], [7, -6, 3, 3, 2.2], [-7, 5, 3, 3, 2.2], [7, 5, 3, 3, 2.2], [0, 0, 2.4, 6, 2.6], [-12, 0, 1.2, 3, 2.2], [12, 0, 1.2, 3, 2.2]] },
+  { name: 'Rámpás gyakorlótér', color: 0x7c8798, items: [[-6, -5, 6, 4, 1.4], [6, 5, 6, 4, 1.4], [0, 0, 2.8, 2.8, 2.6], [-11, 7, 2, 2, 2.6], [11, -7, 2, 2, 2.6]], ramps: [[-6, -0.5, 2, 4, 1.4], [6, 9.5, 2, 4, 1.4]] },
+  { name: 'Oszlopcsarnok', color: 0x9a9486, items: [[-8, -8, 1.8, 1.8, ARENA_H], [-8, 0, 1.8, 1.8, ARENA_H], [-8, 8, 1.8, 1.8, ARENA_H], [-4, -4, 1.8, 1.8, ARENA_H], [4, 4, 1.8, 1.8, ARENA_H], [8, -8, 1.8, 1.8, ARENA_H], [8, 0, 1.8, 1.8, ARENA_H], [8, 8, 1.8, 1.8, ARENA_H]] }
+];
+(function buildUnderground() {
+  const { x: ax, z: az, half: h } = ARENA;
+  const CEIL = ARENA_CEIL, H = ARENA_H;
+  const floorM = stdMat(0x8e8a7c, { roughness: 0.9 }), ceilM = stdMat(0x4b4a46, { roughness: 0.95 });
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(h * 2 + 2, h * 2 + 2), floorM);
+  floor.rotation.x = -Math.PI / 2; floor.position.set(ax, GY + 0.03, az); floor.receiveShadow = true;
+  undergroundArena.add(floor);
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(h * 2 + 2, h * 2 + 2), ceilM);
+  ceil.rotation.x = Math.PI / 2; ceil.position.set(ax, CEIL, az);
+  undergroundArena.add(ceil);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(5.6, 6.1, 40), new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2; ring.position.set(ax, GY + 0.05, az);
+  undergroundArena.add(ring);
+  // tartógerendák a sakktábla alatt (két réteg, keresztben)
+  const beamM = stdMat(0x3f3d38, { roughness: 0.7, metalness: 0.4 });
+  for (let i = -2; i <= 2; i++) {
+    addBox(h * 2, 0.9, 0.9, ax, CEIL - 0.45, az + i * 6, beamM, undergroundArena, true);
+    addBox(0.9, 0.9, h * 2, ax + i * 6, CEIL - 1.35, az, beamM, undergroundArena, true);
+  }
+  // határoló falak: teljes magasságúak, a mennyezetig érnek
+  const wm = stdMat(0x6b6558, { roughness: 0.8 });
+  const wallBox = (cx, cz, w, d) => {
+    addBox(w, H, d, cx, GY + H / 2, cz, wm, undergroundArena, true);
+    arenaWallObs.push({ x: cx, z: cz, hx: w / 2, hz: d / 2, top: CEIL });
+  };
+  wallBox(ax, az - h - 1, h * 2 + 4, 2); wallBox(ax, az + h + 1, h * 2 + 4, 2);
+  wallBox(ax - h - 1, az, 2, h * 2 + 4); wallBox(ax + h + 1, az, 2, h * 2 + 4);
+  // Fidesz (+z) és Tisza Párt (-z) sarokoszlopai, logótáblákkal (dekoráció)
+  const logoTex = [makeLogoTexture(0), makeLogoTexture(1)];
+  [[-h + 1, h - 1, 0], [h - 1, h - 1, 0], [-h + 1, -h + 1, 1], [h - 1, -h + 1, 1]].forEach(([dx, dz, side]) => {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.5, H, 0.5), new THREE.MeshBasicMaterial({ color: TEAMS[side].hex }));
+    b.position.set(ax + dx, GY + H / 2, az + dz);
+    undergroundArena.add(b);
+    const face = Math.atan2(-dx, -dz);
+    [0, Math.PI].forEach(extra => {
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.2), new THREE.MeshBasicMaterial({ map: logoTex[side] }));
+      sign.rotation.y = face + extra;
+      const off = extra ? -0.27 : 0.27;
+      sign.position.set(ax + dx + Math.sin(face) * off, GY + 3.2, az + dz + Math.cos(face) * off);
+      undergroundArena.add(sign);
+    });
+  });
+  // belső megvilágítás: pontfények a mennyezet alatt
+  [[-9, 9], [9, 9], [-9, -9], [9, -9]].forEach(([x, z]) => {
+    const pl = new THREE.PointLight(0xfff1d6, 1.1, 34, 1.3);
+    pl.position.set(ax + x, CEIL - 1.8, az + z);
+    undergroundArena.add(pl);
+  });
+  // láthatatlan "tető" a felszín alatt: a napfény ne világítsa meg a csarnokot (csak árnyékot vet, a talajt nem)
+  const roof = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+  roof.rotation.x = -Math.PI / 2; roof.position.y = -0.3; roof.castShadow = true;
+  scene.add(roof);
+  arenaObstacles.length = 0;
+  arenaWallObs.forEach(o => arenaObstacles.push(o));
+})();
+// Elrendezés alkalmazása: a régi fedezékek eltűnnek, az újak ütköznek és takarnak
+function applyArenaLayout(idx) {
+  const L = ARENA_LAYOUTS[idx], { x: ax, z: az } = ARENA;
+  while (arenaLayoutGroup.children.length) arenaLayoutGroup.remove(arenaLayoutGroup.children[0]);
+  arenaLayoutObs.length = 0;
+  const mat = stdMat(L.color, { roughness: 0.75 });
+  L.items.forEach(([dx, dz, w, d, ht]) => {
+    addBox(w, ht, d, ax + dx, GY + ht / 2, az + dz, mat, arenaLayoutGroup, true);
+    arenaLayoutObs.push({ x: ax + dx, z: az + dz, hx: w / 2, hz: d / 2, top: GY + ht });
+  });
+  // dekoratív lejtők a lépcsős blokkok mellett (nem járhatók – csak látvány)
+  (L.ramps || []).forEach(([dx, dz, w, d, ht]) => {
+    const r = addBox(w, 0.3, d * 1.1, ax + dx, GY + ht * 0.45, az + dz, mat, arenaLayoutGroup, true);
+    r.rotation.x = -0.35;
+  });
+  arenaObstacles.length = 0;
+  arenaWallObs.forEach(o => arenaObstacles.push(o));
+  arenaLayoutObs.forEach(o => arenaObstacles.push(o));
+}
+applyArenaLayout(0);                                  // kezdeti elrendezés (az ütközési lista feltöltéséhez; az aréna rejtett)
+
+// Spawn-tisztás: a játékos és a bot spawn-pontja (z = ±12) és a középpont közötti sáv (|x| ≤ 1.8, |z| ∈ [3, 12]) legyen szabad.
+function spawnLaneClear(idx) {
+  const L = ARENA_LAYOUTS[idx], { x: ax, z: az } = ARENA;
+  const lane = { x0: ax - 1.8, x1: ax + 1.8 };
+  return L.items.every(([dx, dz, w, d]) => {
+    const x0 = ax + dx - w / 2, x1 = ax + dx + w / 2, z0 = az + dz - d / 2, z1 = az + dz + d / 2;
+    const xOver = x1 > lane.x0 && x0 < lane.x1;
+    const zOver = (z1 > az + 3 && z0 < az + 12) || (z1 > az - 12 && z0 < az - 3);
+    return !(xOver && zOver);
+  });
+}
+// Véletlen, spawn-tiszta elrendezés (egymás utáni ismétlés nélkül, ha lehet)
+let lastArenaLayout = -1;
+function pickArenaLayout() {
+  const ok = ARENA_LAYOUTS.map((_, i) => i).filter(spawnLaneClear);
+  if (!ok.length) return 0;
+  const pool = ok.filter(i => i !== lastArenaLayout);
+  const list = pool.length ? pool : ok;
+  const k = list[Math.floor(Math.random() * list.length)];
+  lastArenaLayout = k;
+  return k;
+}
+function showUndergroundArena() {
+  arenaVisible = true;
+  undergroundArena.visible = true;
+  const k = pickArenaLayout();
+  applyArenaLayout(k);
+  return k;
+}
+function hideUndergroundArena() {
+  arenaVisible = false;
+  undergroundArena.visible = false;
+}
+
+      // ===== KONTROLLER-MODUL (gamepad-controls.js) =====
+      // Különálló bemeneti csatorna: a Gamepad API-t minden képkockában (rAF) olvassa.
+      // A kontroller csak akkor írja felül a nézést / mozgást, ha a botkar a holtzónán (SETTINGS.deadzone) túl van.
+      // Az egér / billentyűzet / érintés kezelőitől független: csak a saját állapotát (pad, btn, edges, jumpBuf, lock) bántja,
+      // a játék többi részével a host-objektumon (game.js: `new InputManager({...})`) keresztül érintkezik.
+      //
+      // Gombok (standard mapping):
+      //   A=0 (párbaj: ugrás, puffer  |  sakk: kijelölés)   B=1 (sakk: mégse)   X=2 (tűz)   Y=3 (sakk: kamera-reset)
+      //   LB=4 / RB=5 (tűz: RB; sakk: zoom)   LT=6 (célzás / ADS)   RT=7 (tűz)   Start=9 (szünet)   L3=10 (futás)
+      //   D-Pad: 12 fel, 13 le, 14 bal, 15 jobb (sakk-kijelölő)
+      const PAD_BTN = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, START: 9, L3: 10, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
+
+      class InputManager {
+        constructor(host) {
+          this.h = host;                      // a játék felől kapott függőségek (ld. game.js)
+          this.pad = null; this.padIdx = -1; this.hadPad = false;
+          this.btn = []; this.prevBtn = []; this.edges = [];
+          this.jumpBuf = 0;                   // ugrás-puffer: ennyi ideig él a "ugorj" kérés, így a landolás előtti nyomás is ugrik
+          this.run = false;
+          this.cursor = -1; this.promoIdx = 0; this.rep = ''; this.repT = 0;
+          this.lock = null;                   // auto-aim: a rögzített célpont ('chest' | 'head' | null)
+          this.TUNE = {
+            jumpBuffer: 0.18,                 // mp
+            aimCurve: 2.2,                    // exponenciális érzékenység-görbe (finom célzáshoz kis kitérésnél)
+            coneAcquire: 30 * Math.PI / 180,  // célpont-felvétel: ±30°
+            coneKeep: 40 * Math.PI / 180,     // már rögzített célpont: ±40° (hiszterézis)
+            releaseStick: 0.6,                // csak ennél nagyobb, szándékos kitérés old fel célpontot
+            aimPoints: { chest: 1.0, head: 1.6 }   // magasság a talptól
+          };
+          this.toastEl = null; this.toastT = 0;
+          this.buildToast();
+          this.bindEvents();
         }
-        if (T.facial === 'mustache') add(hg('stache', () => new THREE.BoxGeometry(0.32, 0.08, 0.12)), M.hair, 0, -0.2, 1.0);
-        if (T.facial === 'beard') add(hg('beard', () => new THREE.SphereGeometry(1.02, 20, 14, 0, Math.PI * 2, Math.PI * 0.6, Math.PI * 0.4)), M.hair, 0, 0, 0, [0.98, 1, 0.98]);
-        // haj (a sapkás bábuknál/királyoknál rejtve)
-        const hair = new THREE.Group();
-        g.add(hair);
-        const hairCap = () => add(hg('cap', () => new THREE.SphereGeometry(1.06, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.36)), M.hair, 0, 0.05, 0, [1, 1, 1]);
-        if (T.style !== 'bald') {
-          const h = hairCap();
-          hair.add(h); g.remove(h); // a hajcsoportba tesszük
-          if (T.style === 'buzz') h.scale.set(0.98, 0.98, 0.98);
-          if (T.style === 'side') { const f = new THREE.Mesh(hg('fringe', () => new THREE.BoxGeometry(0.9, 0.3, 0.3)), M.hair); f.position.set(0.3, 0.6, 0.95); f.rotation.z = -0.4; hair.add(f); }
-          if (T.style === 'long') { const b = new THREE.Mesh(hg('longBack', () => new THREE.BoxGeometry(1.9, 1.5, 0.5)), M.hair); b.position.set(0, -0.45, -0.75); hair.add(b); }
-          if (T.style === 'bun') { const b = new THREE.Mesh(hg('bun', () => new THREE.SphereGeometry(0.42, 12, 10)), M.hair); b.position.set(0, 1.15, -0.35); hair.add(b); }
-          if (T.style === 'curly') for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; const c = new THREE.Mesh(hg('curl', () => new THREE.SphereGeometry(0.26, 8, 6)), M.hair); c.position.set(Math.cos(a) * 0.9, 0.6, Math.sin(a) * 0.9 - 0.1); hair.add(c); }
+
+        // ---------- alap bemenet ----------
+        pressed(i) { return !!this.btn[i]; }
+        edge(i) { return !!this.edges[i]; }
+        // holtzóna + átskálázás (nincs ugrás a holtzóna szélénél)
+        axis(i) {
+          const v = this.pad && this.pad.axes ? (this.pad.axes[i] || 0) : 0;
+          const a = Math.abs(v), dz = this.h.settings.deadzone;
+          if (a < dz) return 0;
+          return Math.sign(v) * (a - dz) / (1 - dz);
         }
-        // szerepkör-kiegészítők
-        if (pieceType === 4) {                                      // bástya: vonatvezetői sapka
-          hair.visible = false;
-          add(hg('capTop', () => new THREE.CylinderGeometry(1.0, 1.04, 0.5, 20)), DARK_HAT_MAT, 0, 1.0, 0);
-          add(hg('capBand', () => new THREE.CylinderGeometry(1.05, 1.05, 0.14, 20)), bandMat(side), 0, 0.8, 0);
-          add(hg('capPeak', () => new THREE.BoxGeometry(1.2, 0.06, 0.6)), DARK_HAT_MAT, 0, 0.76, 0.62);
-          add(hg('capBadge', () => new THREE.BoxGeometry(0.22, 0.18, 0.05)), GOLD_MAT, 0, 0.98, 1.04);
-        } else if (pieceType === 6) {                               // király: aranykorona
-          hair.visible = false;
-          add(hg('crownBase', () => new THREE.CylinderGeometry(0.98, 1.04, 0.42, 20)), GOLD_MAT, 0, 1.0, 0);
-          for (let i = 0; i < 5; i++) {
-            const a = (i / 5) * Math.PI * 2;
-            add(hg('spike', () => new THREE.ConeGeometry(0.16, 0.42, 6)), GOLD_MAT, Math.cos(a) * 0.85, 1.42, Math.sin(a) * 0.85);
+        // célzó kar: a holtzónán kívüli részre exponenciális görbe (kis kitérés = finom mozgás)
+        aimAxis(i) {
+          const v = this.axis(i);
+          if (!v) return 0;
+          const a = Math.abs(v), k = this.TUNE.aimCurve;
+          return Math.sign(v) * (Math.exp(k * a) - 1) / (Math.exp(k) - 1);
+        }
+        read() {
+          let gps = null;
+          try { gps = (typeof navigator !== 'undefined' && navigator.getGamepads) ? navigator.getGamepads() : null; } catch (err) { gps = null; }
+          let pad = null;
+          if (gps) {
+            if (this.padIdx >= 0 && gps[this.padIdx] && gps[this.padIdx].connected) pad = gps[this.padIdx];
+            else for (let i = 0; i < gps.length; i++) if (gps[i] && gps[i].connected) { pad = gps[i]; this.padIdx = i; break; }
           }
-          add(hg('gem', () => new THREE.SphereGeometry(0.1, 8, 6)), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.2 }), 0, 1.0, 1.02);
+          this.pad = pad;
+          this.btn = [];
+          if (pad && pad.buttons) for (let i = 0; i < pad.buttons.length && i < 17; i++) {
+            const b = pad.buttons[i];
+            this.btn[i] = !!(b && (b.pressed || b.value > 0.5));
+          }
+          this.edges = this.btn.map((b, i) => !!b && !this.prevBtn[i]);
+          this.prevBtn = this.btn.slice();
         }
-        // alapértelmezett szájforma: mosoly vagy lapos
-        const api = {
-          def: T.smile,
-          setMode(m) { Object.keys(mouths).forEach(k => { mouths[k].visible = (k === m); }); },
-          mouths
-        };
-        g.userData.face = api;
-        api.setMode(T.smile);
-        g.userData.female = T.female;
-        return g;
-      }
 
+        // Duel-állapot: updatePlayer ezt olvassa
+        duelState() {
+          if (!this.pad) return null;
+          const r = {
+            mx: this.axis(0), mz: this.axis(1),          // bal kar: oldalra / előre-hátra
+            ax: this.aimAxis(2), ay: this.aimAxis(3),    // jobb kar: kamera yaw / pitch (görbével)
+            fire: this.pressed(PAD_BTN.RT) || this.pressed(PAD_BTN.RB) || this.pressed(PAD_BTN.X),
+            jump: this.jumpBuf > 0,                      // pufferelt ugrás-kérés (consumeJump üríti)
+            run: this.run,
+            ads: this.pressed(PAD_BTN.LT)
+          };
+          r.active = !!(r.mx || r.mz || r.ax || r.ay || r.fire || r.jump || r.ads || r.run ||
+            this.pressed(PAD_BTN.B) || this.pressed(PAD_BTN.Y) || this.pressed(PAD_BTN.LB) ||
+            this.pressed(PAD_BTN.UP) || this.pressed(PAD_BTN.DOWN) || this.pressed(PAD_BTN.LEFT) || this.pressed(PAD_BTN.RIGHT));
+          return r;
+        }
+        consumeJump() { this.jumpBuf = 0; }
+
+        // Sakk-kijelölő lépése: bal kar / D-Pad, kamera-relatív, ismétléssel (nem ugrik át mezőket)
+        navStep(dt) {
+          let dx = this.axis(0), dy = this.axis(1);            // képernyő: jobb +, lefelé +
+          if (this.pressed(PAD_BTN.RIGHT)) dx += 1; if (this.pressed(PAD_BTN.LEFT)) dx -= 1;
+          if (this.pressed(PAD_BTN.DOWN)) dy += 1; if (this.pressed(PAD_BTN.UP)) dy -= 1;
+          dx = Math.max(-1, Math.min(1, dx)); dy = Math.max(-1, Math.min(1, dy));
+          if (Math.hypot(dx, dy) < 0.5) { this.rep = ''; this.repT = 0; return null; }
+          const orbit = this.h.orbit;
+          const s = Math.sin(orbit.yaw), c = Math.cos(orbit.yaw);
+          const wx = c * dx + s * dy, wz = -s * dx + c * dy;
+          const dcol = wx, drow = -wz;                          // a tábla oszlopa +x, a sor (fehér alul) −z irányban nő
+          let sc = 0, sr = 0;
+          if (Math.abs(dcol) >= Math.abs(drow)) sc = Math.sign(dcol); else sr = Math.sign(drow);
+          const key = sc + ',' + sr;
+          if (key !== this.rep) { this.rep = key; this.repT = 0.32; return { dc: sc, dr: sr }; }
+          this.repT -= dt;
+          if (this.repT <= 0) { this.repT = 0.14; return { dc: sc, dr: sr }; }
+          return null;
+        }
+
+        // Minden képkockában: a főciklus (animate) hívja, szünetben is
+        frame(dt) {
+          this.read();
+          const h = this.h;
+          if (!this.pad) {
+            if (this.prevBtn.length) this.prevBtn = [];
+            this.jumpBuf = 0; this.run = false; this.rep = ''; this.repT = 0;
+            h.setPadFire(false);
+            if (this.hadPad && h.getInputMode() === 'pad') h.setInputMode('mouse');   // csak ha a kontroller tényleg lecsatlakozott
+            this.hadPad = false;
+            return;
+          }
+          this.hadPad = true;
+          const stickOn = !!(this.axis(0) || this.axis(1) || this.axis(2) || this.axis(3));
+          if (stickOn || this.btn.some(Boolean)) h.setInputMode('pad');
+          this.run = !!this.btn[PAD_BTN.L3];
+
+          // Start: szünet / folytatás (szünetben A vagy Start folytat)
+          if (h.isPaused()) {
+            h.setPadFire(false);
+            if (this.edge(PAD_BTN.A) || this.edge(PAD_BTN.START)) h.resume();
+            return;
+          }
+          if (this.edge(PAD_BTN.START) && (h.getMode() === 'CHESS' || h.getMode() === 'DUEL')) { h.pause(); return; }
+
+          if (h.getMode() === 'DUEL') {
+            h.setPadFire(!!(this.btn[PAD_BTN.RT] || this.btn[PAD_BTN.RB] || this.btn[PAD_BTN.X]));
+            if (this.edge(PAD_BTN.A)) this.jumpBuf = this.TUNE.jumpBuffer;
+            if (this.jumpBuf > 0) this.jumpBuf = Math.max(0, this.jumpBuf - dt);
+          } else {
+            h.setPadFire(false);
+            this.jumpBuf = 0;
+          }
+          if (h.getMode() === 'CHESS') this.chessFrame(dt);
+        }
+
+        // ---------- sakk-mód ----------
+        chessFrame(dt) {
+          const h = this.h, orbit = h.orbit, g = h.game, S = h.settings;
+          // jobb kar: kamera forgatása, LB/RB: zoom, Y: kamera-reset
+          const ax = this.aimAxis(2), ay = this.aimAxis(3);
+          if (ax || ay) { orbit.yaw -= ax * 2.4 * S.padSens * dt; orbit.pitch = Math.max(0.35, Math.min(1.3, orbit.pitch + ay * 1.2 * S.padSens * dt)); }
+          if (this.btn[PAD_BTN.LB] || this.btn[PAD_BTN.RB]) {
+            const z = (this.btn[PAD_BTN.LB] ? 1 : 0) - (this.btn[PAD_BTN.RB] ? 1 : 0);
+            orbit.dist = Math.max(16, Math.min(48, orbit.dist + z * 14 * dt));
+          }
+          if (this.edge(PAD_BTN.Y)) h.resetCamera();
+          if (g.phase !== 'PROMO') this.promoIdx = 0;
+          h.promoTypes.forEach((t, i) => h.ui('promo-' + t).classList.toggle('pad-focus', g.phase === 'PROMO' && i === this.promoIdx));
+          if (h.getInputMode() !== 'pad') { h.cursorRing().visible = false; return; }
+          if (this.cursor < 0) this.cursor = g.lastMove ? g.lastMove.to : (g.playerSide === 0 ? 12 : 51);
+          const nav = this.navStep(dt);
+          if (g.phase === 'PROMO') {
+            if (nav) this.promoIdx = (this.promoIdx + (nav.dc || nav.dr) + 4) % 4;
+            if (this.edge(PAD_BTN.A)) h.ui('promo-' + h.promoTypes[this.promoIdx]).click();   // A: választás
+            if (this.edge(PAD_BTN.B)) h.ui('promo-cancel').click();                           // B: mégse
+          } else {
+            if (nav) {
+              let col = (this.cursor & 7) + nav.dc, row = (this.cursor >> 3) + nav.dr;
+              col = Math.max(0, Math.min(7, col)); row = Math.max(0, Math.min(7, row));
+              this.cursor = row * 8 + col;
+            }
+            if (this.edge(PAD_BTN.A) && g.phase === 'IDLE') h.onSquareClick(this.cursor);      // A: kijelölés / lépés
+            if (this.edge(PAD_BTN.B) && g.selected >= 0) h.clearSelection();                    // B: kijelölés törlése
+          }
+          const p = h.sqPos(this.cursor), ring = h.cursorRing();
+          ring.position.set(p.x, h.boardTop + 0.1, p.z);
+          ring.visible = true;
+        }
+
+        // ---------- auto-aim (csak kontrollerrel, SETTINGS.autoAim esetén) ----------
+        // Két célpont: mellkas és fej. A rögzített célpontot csak szándékos, nagy botkar-kitérés oldja fel;
+        // a kis mozdulatok (és a holtzóna körüli remegés) nem kapcsolják ki.
+        autoAim(dt, manual) {
+          const D = this.h.duel, cam = this.h.camera, T = this.TUNE;
+          const b = D.bot;
+          if (!b || !b.mesh || b.hp <= 0) { this.lock = null; return; }
+          const kick = Math.hypot(this.axis(2), this.axis(3));
+          if (kick > T.releaseStick) { this.lock = null; return; }     // szándékos kitérés: a játékos vezet
+
+          const c = cam.position;
+          const evalPt = key => {
+            const tx = b.pos.x, ty = b.pos.y + T.aimPoints[key], tz = b.pos.z;
+            const dx = tx - c.x, dy = ty - c.y, dz = tz - c.z, hd = Math.hypot(dx, dz);
+            if (hd < 0.5) return null;
+            const wantYaw = Math.atan2(-dx, -dz), wantPitch = Math.atan2(dy, hd);
+            let dyaw = wantYaw - D.yaw; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
+            const dpit = wantPitch - D.pitch;
+            return { key, tx, ty, tz, dyaw, dpit, err: Math.hypot(dyaw, dpit) };
+          };
+          const cone = this.lock ? T.coneKeep : T.coneAcquire;
+          const valid = e => !!e && e.err <= cone && this.h.lineClear(c.x, c.y, c.z, e.tx, e.ty, e.tz);
+          const ec = evalPt('chest'), eh = evalPt('head');
+          let pick = null;
+          if (this.lock) { const cur = this.lock === 'chest' ? ec : eh; if (valid(cur)) pick = cur; }
+          if (!pick) pick = [ec, eh].filter(valid).sort((x, y) => x.err - y.err)[0] || null;
+          this.lock = pick ? pick.key : null;
+          if (!pick) return;
+          const k = manual > 0 ? 2.0 : 5.0;                            // aktív kézi célzásnál gyengébb a húzás
+          const f = 1 - Math.exp(-k * dt);
+          D.yaw += pick.dyaw * f;
+          D.pitch = Math.max(-1.25, Math.min(1.25, D.pitch + pick.dpit * f));
+        }
+
+        // ---------- kisegítők ----------
+        buildToast() {
+          const t = document.createElement('div');
+          t.id = 'pad-toast';
+          t.setAttribute('role', 'status');
+          t.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,.94);border:1px solid #FACC15;color:#F8FAFC;padding:8px 14px;border-radius:10px;font:600 14px system-ui,sans-serif;z-index:95;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap';
+          document.body.appendChild(t);
+          this.toastEl = t;
+        }
+        toast(msg) {
+          const t = this.toastEl;
+          t.textContent = msg; t.style.opacity = '1';
+          clearTimeout(this.toastT); this.toastT = setTimeout(() => { t.style.opacity = '0'; }, 2600);
+        }
+        bindEvents() {
+          window.addEventListener('gamepadconnected', e => { this.padIdx = e.gamepad.index; this.toast('🎮 Kontroller csatlakoztatva'); });
+          window.addEventListener('gamepaddisconnected', e => {
+            if (this.padIdx === e.gamepad.index) this.padIdx = -1;
+            this.toast('🎮 Kontroller lecsatlakozott');
+          });
+        }
+      }
 
       // ===== ÁLLAPOT =====
       const ui = id => document.getElementById(id);
@@ -1415,7 +2560,7 @@
           SETTINGS.padSens = num(s.padSens, 0.3, 2, SETTINGS.padSens);
           SETTINGS.deadzone = num(s.deadzone, 0.05, 0.35, SETTINGS.deadzone);
           if (typeof s.autoAim === 'boolean') SETTINGS.autoAim = s.autoAim;
-          if (s.bgBuilding === 'parliament' || s.bgBuilding === 'school') SETTINGS.bgBuilding = s.bgBuilding;
+          if (['parliament', 'school', 'both'].includes(s.bgBuilding)) SETTINGS.bgBuilding = s.bgBuilding;
           if (['low', 'medium', 'high'].indexOf(s.quality) >= 0) SETTINGS.quality = s.quality;
         } catch (e) {}
       })();
@@ -1434,7 +2579,7 @@
         } catch (e) {}
       }
       // Háttérépület: előkészítve a váltáshoz (jelenleg csak az Országház modell létezik)
-      function applyBuilding() { scene.userData.bgBuilding = SETTINGS.bgBuilding; }
+      function applyBuilding() { setBuildingMode(SETTINGS.bgBuilding); }
 
       // ===== HANG (Web Audio szintetizátor, külső fájlok nélkül) =====
       let audioCtx = null, master = null, noiseBuf = null;
@@ -2239,10 +3384,16 @@
         }
         // kamera: a győztes előtt, lassan lengve
         const a = Math.sin(t * 0.9) * 0.5, ca = Math.cos(a), sa = Math.sin(a);
-        const cx = m.position.x + (e.fx * ca - e.fz * sa) * 4.6, cz = m.position.z + (e.fx * sa + e.fz * ca) * 4.6;
         const lim = ARENA.half - 0.8;
-        camera.position.set(clamp(cx, ARENA.x - lim, ARENA.x + lim), GY + 2.1, clamp(cz, ARENA.z - lim, ARENA.z + lim));
-        camera.lookAt(new THREE.Vector3(m.position.x, 1.25, m.position.z));
+        // biztonságos távolság: a karaktertől legalább 3.2 egység, és ne kerüljön akadályba vagy a falba
+        let ex = m.position.x, ez = m.position.z;
+        for (let dist = 5.2; dist >= 3.2; dist -= 0.4) {
+          ex = clamp(m.position.x + (e.fx * ca - e.fz * sa) * dist, ARENA.x - lim, ARENA.x + lim);
+          ez = clamp(m.position.z + (e.fx * sa + e.fz * ca) * dist, ARENA.z - lim, ARENA.z + lim);
+          if (!inAnyObstacle(ex, ez, 0.5)) break;
+        }
+        camera.position.set(ex, GY + 2.6, ez);                                   // fix szemmagasság a padló felett
+        camera.lookAt(new THREE.Vector3(m.position.x, GY + 1.25, m.position.z)); // a karakter fejének középső része
       }
 
       function resolveCircle(pos, r, feetY) {
@@ -2285,14 +3436,12 @@
 
       function startDuel(info) {
         clearPause();
-        undergroundArena.visible = true;                      // a föld alatti csarnok megjelenik
-        const layout = pickArenaLayout();
-        applyArenaLayout(layout);
-        padToastMsg('📍 Terep: ' + ARENA_LAYOUTS[layout].name);
+        const layout = showUndergroundArena();                // a föld alatti csarnok megjelenik, spawn-tiszta elrendezéssel
+        IM.toast('📍 Terep: ' + ARENA_LAYOUTS[layout].name);
         mode = 'DUEL';
         ui('chess-hud').classList.add('hidden');
         ui('duel-hud').classList.remove('hidden');
-        ui('lock-hint').classList.toggle('hidden', locked);
+        ui('lock-hint').classList.toggle('hidden', locked || inputMode === 'pad');   // kontrolleres játéknál nincs egérzár-tipp
         const humanAtk = info.mover === game.playerSide;
         const mk = (code, isAtk, human) => {
           const type = code & 7, st = FIGHT_STATS[type], hp = Math.round(st.hp * HP_MULT);
@@ -2338,12 +3487,13 @@
           ui('t-fire').style.display = 'block'; ui('t-fire').style.visibility = 'visible';
         }
         setBanner('⚔ HARC!', fighterNames(info), '#FACC15');
-        lockPointer();
+        if (inputMode !== 'pad') lockPointer();
       }
 
       function endDuel(attackerWon) {
         clearFire();
-        undergroundArena.visible = false;                     // sakk módban a csarnok láthatatlan                                           // párbaj végén ne ragadjon be a lövés / kameraforgatás
+        resetAds();
+        hideUndergroundArena();                              // sakk / főmenü: a csarnok láthatatlan
         if (duel.bot && duel.bot.mesh) { scene.remove(duel.bot.mesh); duel.bot.mesh = null; }
         if (duel.playerMesh) { scene.remove(duel.playerMesh); duel.playerMesh = null; }
         duel.projectiles.forEach(p => scene.remove(p.mesh));
@@ -2385,7 +3535,8 @@
         const cx = c.getContext('2d');
         cx.font = 'bold 64px "Segoe UI", Arial, sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
         cx.lineWidth = 8; cx.strokeStyle = 'rgba(15,23,42,0.9)'; cx.strokeText('-' + amount, 96, 50);
-        cx.fillStyle = head ? '#FACC15' : '#FFFFFF'; cx.fillText('-' + amount, 96, 50);
+        cx.fillStyle = head ? '#FACC15' : '#FFFFFF'; cx.fillText('-' + amount, 96, head ? 56 : 50);
+        if (head) { cx.font = 'bold 26px "Segoe UI", Arial, sans-serif'; cx.lineWidth = 6; cx.strokeText('FEJLÖVÉS', 96, 16); cx.fillStyle = '#FACC15'; cx.fillText('FEJLÖVÉS', 96, 16); }
         const tex = new THREE.CanvasTexture(c);
         const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
         const sp = new THREE.Sprite(mat);
@@ -2400,11 +3551,12 @@
 
       function hitFighter(f, dmg, head, pt) {
         if (f.mesh && f.mesh.userData.parts) setMouth(f.mesh.userData.parts, 'flat', 0.2);
-        const real = dmg * (head ? 1.6 : 1);
+        const real = dmg * (head ? HEADSHOT.mult : 1);
         f.hp = Math.max(0, f.hp - real);
         if (f.human) {
           SND.hurt();
           duel.shakeT = 0.28; duel.shakeAmp = 0.03 + Math.min(0.035, real * 0.0009);   // feszes kamerarázkódás
+          if (head) setHint('Fejlövés!');
           ui('hurt-flash').style.opacity = '1';
           later(() => { ui('hurt-flash').style.opacity = '0'; }, 160);
           ui('fl-hp').style.width = (f.hp / f.maxHp * 100) + '%';
@@ -2458,7 +3610,7 @@
         b.mesh.rotation.y = Math.atan2(dx, dz);
         const nx = dx / dist, nz = dz / dist;
         b.strafeT -= dt; b.jumpT -= dt; b.peekT -= dt; b.zigT += dt;
-        if (b.strafeT <= 0) { b.strafeDir = Math.random() < 0.5 ? -1 : 1; b.strafeT = 0.35 + Math.random() * 0.9; }   // rövid, gyakran váltó oldalazás
+        if (b.strafeT <= 0) { b.strafeDir = Math.random() < 0.5 ? -1 : 1; b.strafeT = 1.1 + Math.random() * 1.7; }   // ritkábban, lágyan váltó oldalazás
         const grounded = b.pos.y <= GY + 0.001;
         const jump = () => { if (b.pos.y <= GY + 0.001) b.velY = 6.8; };
         // 35% HP alatt fedezék mögé húzódik, majd időnként kikukucskál
@@ -2470,11 +3622,17 @@
           else { mx = 0; mz = 0; b.coverT += dt; if (b.coverT > 1.8) { b.coverT = 0; b.peekT = 1.0; } }
         } else {
           const fwd = dist > 15 ? 1 : (dist < 8 ? -1 : 0);
-          const zig = b.strafeDir * 0.85 + Math.sin(b.zigT * 3.1) * 0.35;                                    // cikkcakk
+          if (b.strafeS === undefined) b.strafeS = b.strafeDir;
+          b.strafeS += (b.strafeDir - b.strafeS) * Math.min(1, dt * 2.2);                                   // a váltás fokozatos
+          const zig = b.strafeS * 0.8 + Math.sin(b.zigT * 1.7) * 0.3;                                      // lassú cikkcakk
           mx = nx * fwd + (-nz) * zig; mz = nz * fwd + nx * zig;
         }
-        // időnkénti ugrás
-        if (b.jumpT <= 0) { b.jumpT = 1.8 + Math.random() * 2.6; if (dist < 28) jump(); }
+        // mozgás-simítás: a sebességvektor fokozatosan közelít a célhoz (nincs hirtelen irányugrás)
+        if (b.vmx === undefined) { b.vmx = mx; b.vmz = mz; }
+        const sm = Math.min(1, dt * 4);
+        b.vmx += (mx - b.vmx) * sm; b.vmz += (mz - b.vmz) * sm; mx = b.vmx; mz = b.vmz;
+        // időnkénti ugrás (ritkábban, mint korábban)
+        if (b.jumpT <= 0) { b.jumpT = 2.4 + Math.random() * 2.2; if (dist < 28) jump(); }
         b.velY -= 22 * dt;
         b.pos.y = Math.max(GY, b.pos.y + b.velY * dt);
         if (b.pos.y === GY && b.velY < 0) b.velY = 0;
@@ -2509,6 +3667,35 @@
         }
       }
 
+      function lerpV(a, b, t) { return new THREE.Vector3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t); }
+      // Szakasz–függőleges henger metszés: a lövedék előző és aktuális pozíciója közötti szakasz találata
+      function segCylHit(a, b, cx, cz, r, y0, y1) {
+        const dx = b.x - a.x, dz = b.z - a.z, fx = a.x - cx, fz = a.z - cz;
+        const A = dx * dx + dz * dz, B = 2 * (fx * dx + fz * dz), C = fx * fx + fz * fz - r * r;
+        let t;
+        if (A < 1e-9) { if (C > 0) return -1; t = 0; }
+        else {
+          const disc = B * B - 4 * A * C;
+          if (disc < 0) return -1;
+          t = (-B - Math.sqrt(disc)) / (2 * A);
+          if (t < 0) { if (C <= 0) t = 0; else return -1; }
+        }
+        if (t > 1) return -1;
+        const y = a.y + (b.y - a.y) * t;
+        return (y > y0 && y < y1) ? t : -1;
+      }
+      // Igaz, ha a pont (margin-nal kitágított) akadályba esik – az emote-kamera ne kerüljön falba
+      function inAnyObstacle(x, z, margin) {
+        for (let i = 0; i < arenaObstacles.length; i++) {
+          const o = arenaObstacles[i];
+          if (Math.abs(x - o.x) < o.hx + margin && Math.abs(z - o.z) < o.hz + margin) return true;
+        }
+        return false;
+      }
+      // Célzási szorzó: ADS (jobb gomb / LT) alatt lassabb a nézés, a pontosabb célzáshoz
+      function lookK() { return 1 - 0.55 * (duel.adsK || 0); }
+      function resetAds() { duel.adsMouse = false; duel.adsK = 0; camera.fov = 60; camera.updateProjectionMatrix(); }
+
       function updateProjectiles(dt) {
         const p0 = duel.player, b0 = duel.bot;
         for (let i = duel.projectiles.length - 1; i >= 0; i--) {
@@ -2518,159 +3705,54 @@
           let hit = false;
           for (let s = 0; s < steps && !hit; s++) {
             const pp = p.mesh.position;
+            const prev = pp.clone();
             pp.addScaledVector(p.vel, sd);
             if (Math.abs(pp.x - ARENA.x) > ARENA.half || Math.abs(pp.z - ARENA.z) > ARENA.half || pp.y < GY || pp.y > ARENA_CEIL) { hit = true; break; }
             for (let k = 0; k < arenaObstacles.length; k++) {
               const o = arenaObstacles[k];
-              if (Math.abs(pp.x - o.x) < o.hx && Math.abs(pp.z - o.z) < o.hz && pp.y < o.top) { hit = true; break; }
+              if (Math.abs(pp.x - o.x) < o.hx && Math.abs(pp.z - o.z) < o.hz && pp.y < o.top) { hit = true; spawnSparks(pp.clone(), false); break; }
             }
             if (hit) break;
+            // találat: a FEJ gömbje (szűk, a fej helyzetét követi) elsőbbséget kap a törzs hengerével szemben (a henger szélesebb, így szemből előbb érné a lövedéket)
             if (p.owner === 'bot') {
               const feet = camera.position.y - EYE_HEIGHT;
-              if (Math.hypot(pp.x - camera.position.x, pp.z - camera.position.z) < 0.55 && pp.y > feet && pp.y < feet + 1.9) {
-                hit = true;
-                hitFighter(p0, p.dmg, pp.y > feet + 1.5, pp.clone());
-              }
-            } else if (Math.hypot(pp.x - b0.pos.x, pp.z - b0.pos.z) < 0.6 && pp.y > b0.pos.y && pp.y < b0.pos.y + 1.95) {
-              hit = true;
-              hitFighter(b0, p.dmg, pp.y > b0.pos.y + 1.55, pp.clone());
+              const hc = { x: camera.position.x, y: camera.position.y - 0.12, z: camera.position.z };   // a játékos feje a szem alatt
+              const tH = segSphereHit(prev, pp, hc, HEADSHOT.radius);
+              const tB = segCylHit(prev, pp, camera.position.x, camera.position.z, 0.55, feet, feet + 1.9);
+              // a fej a törzs előtt van: ha a lövedék a fej gömbjén halad át (vagy a törzset érinti úgy, hogy a pályája a fejen megy át), az fejlövés
+              if (tH >= 0 || (tB >= 0 && lineNearPoint(prev, p.vel, hc, HEADSHOT.radius))) { hit = true; hitFighter(p0, p.dmg, true, lerpV(prev, pp, tH >= 0 ? tH : tB)); }
+              else if (tB >= 0) { hit = true; hitFighter(p0, p.dmg, false, lerpV(prev, pp, tB)); }
+            } else {
+              const hc = { x: b0.pos.x, y: b0.pos.y + FIGHTER_HEAD_Y, z: b0.pos.z };
+              const tH = segSphereHit(prev, pp, hc, HEADSHOT.radius);
+              const tB = segCylHit(prev, pp, b0.pos.x, b0.pos.z, 0.6, b0.pos.y, b0.pos.y + 1.95);
+              // a fej a törzs előtt van: ha a fejgömböt eltalálja (vagy a pálya a fejen megy át), az fejlövés
+              if (tH >= 0 || (tB >= 0 && lineNearPoint(prev, p.vel, hc, HEADSHOT.radius))) { hit = true; hitFighter(b0, p.dmg, true, lerpV(prev, pp, tH >= 0 ? tH : tB)); }
+              else if (tB >= 0) { hit = true; hitFighter(b0, p.dmg, false, lerpV(prev, pp, tB)); }
             }
           }
           if (hit || p.life <= 0) { scene.remove(p.mesh); duel.projectiles.splice(i, 1); }
         }
       }
 
-      // ===== INPUT MANAGER: valódi kontroller (Gamepad API) =====
-      // Minden képkockában olvassa a navigator.getGamepads() állapotát; a deadzone és a padSens a SETTINGS-ből jön.
-      const IM = {
-        pad: null, padIdx: -1, btn: [], prevBtn: [], edges: [],
-        jumpEdge: false, run: false,
-        cursor: -1, promoIdx: 0, rep: '', repT: 0,
-        // gombok: A=0 B=1 X=2 Y=3 LB=4 RB=5 R2/RT=7 Back=8 Start=9 L3=10 D-Pad: fel=12 le=13 bal=14 jobb=15
-        pressed(i) { return !!this.btn[i]; },
-        edge(i) { return !!this.edges[i]; },
-        axis(i) {                                             // holtzóna + átskálázás (nincs ugrás a holtzóna szélénél)
-          const v = this.pad && this.pad.axes ? (this.pad.axes[i] || 0) : 0;
-          const a = Math.abs(v), dz = SETTINGS.deadzone;
-          if (a < dz) return 0;
-          return Math.sign(v) * (a - dz) / (1 - dz);
-        },
-        read() {
-          let gps = null;
-          try { gps = (typeof navigator !== 'undefined' && navigator.getGamepads) ? navigator.getGamepads() : null; } catch (err) { gps = null; }
-          let pad = null;
-          if (gps) {
-            if (this.padIdx >= 0 && gps[this.padIdx] && gps[this.padIdx].connected) pad = gps[this.padIdx];
-            else for (let i = 0; i < gps.length; i++) if (gps[i] && gps[i].connected) { pad = gps[i]; this.padIdx = i; break; }
-          }
-          this.pad = pad;
-          this.btn = [];
-          if (pad && pad.buttons) for (let i = 0; i < pad.buttons.length && i < 17; i++) {
-            const b = pad.buttons[i];
-            this.btn[i] = !!(b && (b.pressed || b.value > 0.5));
-          }
-          this.edges = this.btn.map((b, i) => !!b && !this.prevBtn[i]);
-          this.prevBtn = this.btn.slice();
-        },
-        // Duel-állapot: updatePlayer ezt olvassa
-        duelState() {
-          if (!this.pad) return null;
-          const r = {
-            mx: this.axis(0), mz: this.axis(1), ax: this.axis(2), ay: this.axis(3),
-            fire: this.pressed(7) || this.pressed(0), jump: this.pressed(1) || this.pressed(2),
-            jumpEdge: this.jumpEdge, run: this.run
-          };
-          r.active = !!(r.mx || r.mz || r.ax || r.ay || r.fire || r.jump);
-          return r;
-        },
-        // Sakk-kijelölő lépése: bal kar / D-Pad, kamera-relatív, ismétléssel (nem ugrik át mezőket)
-        navStep(dt) {
-          let dx = this.axis(0), dy = this.axis(1);            // képernyő: jobb +, lefelé +
-          if (this.pressed(15)) dx += 1; if (this.pressed(14)) dx -= 1;
-          if (this.pressed(13)) dy += 1; if (this.pressed(12)) dy -= 1;
-          dx = clamp(dx, -1, 1); dy = clamp(dy, -1, 1);
-          if (Math.hypot(dx, dy) < 0.5) { this.rep = ''; this.repT = 0; return null; }
-          // a kamera szerinti világirány: jobb = (cos yaw, -sin yaw), előre = (-sin yaw, -cos yaw)
-          const s = Math.sin(orbit.yaw), c = Math.cos(orbit.yaw);
-          const wx = c * dx + s * dy, wz = -s * dx + c * dy;
-          const dcol = wx, drow = -wz;                          // a tábla oszlopa +x, a sor (fehér alul) −z irányban nő
-          let sc = 0, sr = 0;
-          if (Math.abs(dcol) >= Math.abs(drow)) sc = Math.sign(dcol); else sr = Math.sign(drow);
-          const key = sc + ',' + sr;
-          if (key !== this.rep) { this.rep = key; this.repT = 0.32; return { dc: sc, dr: sr }; }
-          this.repT -= dt;
-          if (this.repT <= 0) { this.repT = 0.14; return { dc: sc, dr: sr }; }
-          return null;
-        },
-        frame(dt) {
-          this.read();
-          const pad = this.pad;
-          if (!pad) {
-            if (this.prevBtn.length) this.prevBtn = [];
-            this.jumpEdge = false; this.run = false; this.rep = ''; this.repT = 0;
-            if (fireSrc.pad) { fireSrc.pad = false; syncFire(); }
-            if (this.hadPad && inputMode === 'pad') inputMode = 'mouse';   // csak akkor, ha a kontroller tényleg lecsatlakozott
-            this.hadPad = false;
-            return;
-          }
-          this.hadPad = true;
-          const stickOn = !!(this.axis(0) || this.axis(1) || this.axis(2) || this.axis(3));
-          const anyBtn = this.btn.some(Boolean);
-          if (stickOn || anyBtn) inputMode = 'pad';
-          // tűz (csak párbajban): R2/RT vagy A
-          const fire = mode === 'DUEL' && !!(this.btn[7] || this.btn[0]);
-          if (fireSrc.pad !== fire) { fireSrc.pad = fire; syncFire(); }
-          this.jumpEdge = !!(this.edges[1] || this.edges[2]);
-          this.run = !!(this.btn[10] || this.btn[4]);
-          // Start: szünet / folytatás (szünetben A vagy Start folytat)
-          if (gamePaused) { if (this.edges[0] || this.edges[9]) resumeGame(); return; }
-          if (this.edges[9] && (mode === 'CHESS' || mode === 'DUEL')) { pauseGame(); return; }
-          if (mode === 'CHESS') this.chessFrame(dt);
-        },
-        chessFrame(dt) {
-          // jobb kar: kamera forgatása, LB/RB: zoom, Y: kamera-reset
-          const ax = this.axis(2), ay = this.axis(3);
-          if (ax || ay) { orbit.yaw -= ax * 2.4 * SETTINGS.padSens * dt; orbit.pitch = clamp(orbit.pitch + ay * 1.2 * SETTINGS.padSens * dt, 0.35, 1.3); }
-          if (this.btn[4] || this.btn[5]) orbit.dist = clamp(orbit.dist + ((this.btn[4] ? 1 : 0) - (this.btn[5] ? 1 : 0)) * 14 * dt, 16, 48);
-          if (this.edges[3]) resetCamera();
-          if (game.phase !== 'PROMO') this.promoIdx = 0;
-          PROMO_TYPES.forEach((t, i) => ui('promo-' + t).classList.toggle('pad-focus', game.phase === 'PROMO' && i === this.promoIdx));
-          if (inputMode !== 'pad') { cursorRing.visible = false; return; }
-          if (this.cursor < 0) this.cursor = game.lastMove ? game.lastMove.to : (game.playerSide === 0 ? 12 : 51);
-          const nav = this.navStep(dt);
-          if (game.phase === 'PROMO') {
-            if (nav) this.promoIdx = (this.promoIdx + (nav.dc || nav.dr) + 4) % 4;
-            if (this.edges[0]) ui('promo-' + PROMO_TYPES[this.promoIdx]).click();     // A: választás
-            if (this.edges[1]) ui('promo-cancel').click();                            // B: Mégse
-          } else {
-            if (nav) {
-              let col = (this.cursor & 7) + nav.dc, row = (this.cursor >> 3) + nav.dr;
-              col = clamp(col, 0, 7); row = clamp(row, 0, 7);
-              this.cursor = row * 8 + col;
-            }
-            if (this.edges[0] && game.phase === 'IDLE') onSquareClick(this.cursor);   // A: kijelölés / lépés
-            if (this.edges[1] && game.selected >= 0) clearSelection();                // B: kijelölés törlése
-          }
-          const p = sqPos(this.cursor);
-          cursorRing.position.set(p.x, BOARD_TOP + 0.1, p.z);
-          cursorRing.visible = true;
-        },
-      };
-      // Kontroller-értesítés (rövid felugró szöveg)
-      let padToastT = 0;
-      const padToast = document.createElement('div');
-      padToast.id = 'pad-toast';
-      padToast.setAttribute('role', 'status');
-      padToast.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,.94);border:1px solid #FACC15;color:#F8FAFC;padding:8px 14px;border-radius:10px;font:600 14px system-ui,sans-serif;z-index:95;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap';
-      document.body.appendChild(padToast);
-      function padToastMsg(t) {
-        padToast.textContent = t; padToast.style.opacity = '1';
-        clearTimeout(padToastT); padToastT = setTimeout(() => { padToast.style.opacity = '0'; }, 2600);
-      }
-      window.addEventListener('gamepadconnected', e => { IM.padIdx = e.gamepad.index; padToastMsg('🎮 Kontroller csatlakoztatva'); });
-      window.addEventListener('gamepaddisconnected', e => {
-        if (IM.padIdx === e.gamepad.index) IM.padIdx = -1;
-        padToastMsg('🎮 Kontroller lecsatlakozott');
+      // Kontroller-modul: a logika a gamepad-controls.js-ben van; itt csak a függőségeket adjuk át
+      const IM = new InputManager({
+        settings: SETTINGS, duel, camera, orbit, game, promoTypes: PROMO_TYPES, boardTop: BOARD_TOP,
+        lineClear: (ax, ay, az, bx, by, bz) => lineClear(ax, ay, az, bx, by, bz),
+        lookK: () => lookK(),
+        ui: id => ui(id),
+        getMode: () => mode,
+        getInputMode: () => inputMode,
+        setInputMode: m => setInputMode(m),
+        setPadFire: v => { if (fireSrc.pad !== v) { fireSrc.pad = v; syncFire(); } },
+        isPaused: () => gamePaused,
+        pause: () => pauseGame(),
+        resume: () => resumeGame(),
+        onSquareClick: sq => onSquareClick(sq),
+        clearSelection: () => clearSelection(),
+        resetCamera: () => resetCamera(),
+        sqPos: sq => sqPos(sq),
+        cursorRing: () => cursorRing
       });
       // Sakk-kijelölő keret (3D, kék; csak kontroller-módban látszik)
       const cursorRing = new THREE.Group();
@@ -2691,7 +3773,6 @@
       function pollGamepad() { return IM.duelState(); }
 
       // ===== LÁGY AUTO-AIM (csak nyílgombok / távirányító / kontroller esetén) =====
-      const AIM_CONE = 30 * Math.PI / 180;
       function lineClear(ax, ay, az, bx, by, bz) {
         const dx = bx - ax, dz = bz - az;
         for (let i = 0; i < arenaObstacles.length; i++) {
@@ -2708,37 +3789,23 @@
         }
         return true;
       }
-      function applyAutoAim(dt, manual) {
-        const b = duel.bot;
-        if (!b || !b.mesh || b.hp <= 0) return;
-        const c = camera.position;
-        const tx = b.pos.x, ty = 1.25 + b.pos.y, tz = b.pos.z;
-        const dx = tx - c.x, dy = ty - c.y, dz = tz - c.z, hd = Math.hypot(dx, dz);
-        if (hd < 0.5) return;
-        const wantYaw = Math.atan2(-dx, -dz), wantPitch = Math.atan2(dy, hd);
-        let dyaw = wantYaw - duel.yaw; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
-        const dpit = wantPitch - duel.pitch;
-        if (Math.hypot(dyaw, dpit) > AIM_CONE) return;             // a ±30°-os kúpon kívül nincs rásegítés
-        if (!lineClear(c.x, c.y, c.z, tx, ty, tz)) return;         // takarás mögött nincs rásegítés
-        const k = manual > 0 ? 2.0 : 5.0;                          // aktív kézi célzásnál gyengébb a húzás
-        const f = 1 - Math.exp(-k * dt);
-        duel.yaw += dyaw * f;
-        duel.pitch = clamp(duel.pitch + dpit * f, -1.25, 1.25);
-      }
-
       function updatePlayer(dt, canMove) {
         const p = duel.player;
         const gp = IM.duelState();
-        if (gp && gp.active) inputMode = 'pad';
+        if (gp && gp.active) setInputMode('pad');
+        // célzás (ADS): a nézet szűkül, a fegyver a szemhez mozdul; a lövés ettől független
+        const adsWant = (duel.adsMouse || !!(gp && gp.ads)) && duel.phase === 'FIGHT';
+        duel.adsOn = adsWant;
+        duel.adsK = (duel.adsK || 0) + ((adsWant ? 1 : 0) - (duel.adsK || 0)) * Math.min(1, dt * 12);
+        const fovT = 60 - 26 * duel.adsK;
+        if (Math.abs(camera.fov - fovT) > 0.01) { camera.fov = fovT; camera.updateProjectionMatrix(); }
         if (canMove) {
           let manual = 0;
-          if (gp) { duel.yaw -= gp.ax * 2.6 * SETTINGS.padSens * dt; duel.pitch = clamp(duel.pitch - gp.ay * 2.0 * SETTINGS.padSens * dt, -1.25, 1.25); manual += Math.abs(gp.ax) + Math.abs(gp.ay); }
+          if (gp) { duel.yaw -= gp.ax * 2.6 * SETTINGS.padSens * lookK() * dt; duel.pitch = clamp(duel.pitch - gp.ay * 2.0 * SETTINGS.padSens * lookK() * dt, -1.25, 1.25); manual += Math.abs(gp.ax) + Math.abs(gp.ay); }
           if (keys.ArrowLeft) { duel.yaw += 2.4 * dt; manual++; }
           if (keys.ArrowRight) { duel.yaw -= 2.4 * dt; manual++; }
-          if (gp) {
-            if (gp.jumpEdge && camera.position.y <= GY + EYE_HEIGHT + 0.01) { duel.velY = 7.6; SND.jump(); }
-          }
-          if (inputMode === 'pad' && SETTINGS.autoAim) applyAutoAim(dt, manual);
+          if (gp && gp.jump && camera.position.y <= GY + EYE_HEIGHT + 0.01) { duel.velY = 7.6; SND.jump(); IM.consumeJump(); }
+          if (inputMode === 'pad' && SETTINGS.autoAim) IM.autoAim(dt, manual);
         }
         camera.rotation.y = duel.yaw;
         camera.rotation.x = duel.pitch;
@@ -2751,7 +3818,10 @@
           }
         }
         p.fireCd -= dt;
-        weaponGroup.position.z += (-0.52 - weaponGroup.position.z) * Math.min(1, dt * 14);
+        const ak = duel.adsK || 0;                                               // a fegyver a szemhez mozdul célzáskor
+        weaponGroup.position.x += ((0.28 * (1 - ak)) - weaponGroup.position.x) * Math.min(1, dt * 14);
+        weaponGroup.position.y += ((-0.27 + 0.1 * ak) - weaponGroup.position.y) * Math.min(1, dt * 14);
+        weaponGroup.position.z += ((-0.52 + 0.16 * ak) - weaponGroup.position.z) * Math.min(1, dt * 14);
         if (!canMove) return;
         let f = 0, st = 0;
         if (keys.KeyW || keys.ArrowUp) f += 1;
@@ -2836,6 +3906,7 @@
         const portraitScale = camera.aspect < 1 ? Math.min(2.35, 1.05 / Math.max(0.44, camera.aspect)) : 1;
         const d = orbit.dist * portraitScale;
         camera.position.set(t.x + Math.sin(orbit.yaw) * cp * d, t.y + sp * d, t.z + Math.cos(orbit.yaw) * cp * d);
+        clampCameraToBuildings(camera.position, t);   // ne menjen át a kamera a háttér-épületek falain
         camera.lookAt(t);
       }
       function resetCamera() {
@@ -2845,6 +3916,12 @@
 
       // ===== BEMENET =====
       const touchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+      // egyetlen belépési pont: a #lock-hint az inputMode-dal együtt frissül (kontrolleres módban sosem látszik)
+      function setInputMode(m) {
+        if (inputMode === m) return;
+        inputMode = m;
+        ui('lock-hint').classList.toggle('hidden', m === 'pad' || locked || mode !== 'DUEL' || touchDevice || gamePaused);
+      }
       function lockPointer() {
         if (touchDevice) return;
         try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {}
@@ -2853,7 +3930,7 @@
         locked = document.pointerLockElement === canvas;
         // a pointer lock megszűnése párbajban (ESC) azonnal szünetet vált ki – minden fázisban (INTRO, FIGHT, OUTRO, EMOTE)
         if (!locked && mode === 'DUEL' && !gamePaused && duel.phase !== '') pauseGame();
-        ui('lock-hint').classList.toggle('hidden', locked || mode !== 'DUEL' || touchDevice || gamePaused);
+        ui('lock-hint').classList.toggle('hidden', locked || mode !== 'DUEL' || touchDevice || gamePaused || inputMode === 'pad');
       });
 
       const ptr = { down: false, x: 0, y: 0, moved: 0, button: 0, id: null };
@@ -2880,10 +3957,12 @@
         } else if (mode === 'DUEL') {
           if (e.pointerType === 'touch') {
             // A kijelző érintése/húzása CSAK céloz (kamera forgatás); lőni kizárólag a 🔥 gombbal lehet.
-            inputMode = 'touch';
+            setInputMode('touch');
             touchIds.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          } else if (e.button === 2) {
+            setInputMode('mouse'); duel.adsMouse = true;                             // jobb gomb: célzás (ADS), nem lövés
           } else if (e.button === 0) {
-            inputMode = 'mouse'; fireSrc.mouse = true; syncFire();
+            setInputMode('mouse'); fireSrc.mouse = true; syncFire();
             if (!locked) { lockPointer(); ptr.down = true; ptr.x = e.clientX; ptr.y = e.clientY; }
           }
         }
@@ -2904,12 +3983,12 @@
               t.x = e.clientX; t.y = e.clientY;
             }
           } else if (locked) {
-            inputMode = 'mouse';
-            duel.yaw -= e.movementX * 0.0024 * SETTINGS.lookSens;
-            duel.pitch = clamp(duel.pitch - e.movementY * 0.0024 * SETTINGS.lookSens, -1.25, 1.25);
+            setInputMode('mouse');
+            duel.yaw -= e.movementX * 0.0024 * SETTINGS.lookSens * lookK();
+            duel.pitch = clamp(duel.pitch - e.movementY * 0.0024 * SETTINGS.lookSens * lookK(), -1.25, 1.25);
           } else if (ptr.down) {
-            duel.yaw -= (e.clientX - ptr.x) * 0.0034 * SETTINGS.lookSens;
-            duel.pitch = clamp(duel.pitch - (e.clientY - ptr.y) * 0.0034 * SETTINGS.lookSens, -1.25, 1.25);
+            duel.yaw -= (e.clientX - ptr.x) * 0.0034 * SETTINGS.lookSens * lookK();
+            duel.pitch = clamp(duel.pitch - (e.clientY - ptr.y) * 0.0034 * SETTINGS.lookSens * lookK(), -1.25, 1.25);
             ptr.x = e.clientX; ptr.y = e.clientY;
           }
         }
@@ -2917,6 +3996,7 @@
       const pointerEnd = e => {
         if (touchIds.has(e.pointerId)) { touchIds.delete(e.pointerId); syncFire(); }
         if (e.pointerType !== 'touch' && e.button === 0 && fireSrc.mouse) { fireSrc.mouse = false; syncFire(); }
+        if (e.pointerType !== 'touch' && (e.button === 2 || e.type === 'pointercancel')) duel.adsMouse = false;
         if (mode !== 'DUEL' && ptr.down && e.pointerId === ptr.id) {
           ptr.down = false; ptr.id = null;
           if (e.type === 'pointerup' && mode === 'CHESS' && ptr.moved <= 8 && ptr.button === 0) pickAt(e.clientX, e.clientY);
@@ -2939,14 +4019,14 @@
         if (e.code === 'Escape' || e.code === 'KeyP') {          // ESC / P: szünet; szünetben mindkettő folytat
           e.preventDefault();
           if (!ui('settings-screen').classList.contains('hidden')) { if (e.code === 'Escape') closeSettings(); return; }   // a beállítások ESC-re záródnak
-          if (!gamePaused) pauseGame(); else resumeGame();
+          togglePause();
           return;
         }
         if (gamePaused) return;
         keys[e.code] = true;
         if (mode === 'DUEL') {
           if (isJumpKey(e) || isFireKey(e) || (e.key && e.key.indexOf('Arrow') === 0)) e.preventDefault();
-          if (isPadStyleKey(e)) inputMode = 'pad';
+          if (isPadStyleKey(e)) setInputMode('pad');
           if (isFireKey(e)) { fireSrc.key = true; syncFire(); }
         }
         if (mode === 'CHESS') {
@@ -2971,12 +4051,12 @@
         joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
         touchMove.x = dx / maxR; touchMove.z = dy / maxR;
       }
-      joyZone.addEventListener('touchstart', e => { e.preventDefault(); inputMode = 'touch'; if (joyId === null) { joyId = e.changedTouches[0].identifier; joyUpdate(e.changedTouches[0]); } }, { passive: false });
+      joyZone.addEventListener('touchstart', e => { e.preventDefault(); setInputMode('touch'); if (joyId === null) { joyId = e.changedTouches[0].identifier; joyUpdate(e.changedTouches[0]); } }, { passive: false });
       joyZone.addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === joyId) joyUpdate(t); }, { passive: false });
       const joyEnd = e => { for (const t of e.changedTouches) if (t.identifier === joyId) { joyId = null; joyKnob.style.transform = 'translate(0,0)'; touchMove.x = 0; touchMove.z = 0; } };
       joyZone.addEventListener('touchend', joyEnd);
       joyZone.addEventListener('touchcancel', joyEnd);
-      ui('t-fire').addEventListener('touchstart', e => { e.preventDefault(); if (gamePaused) return; inputMode = 'touch'; fireSrc.btn = true; syncFire(); }, { passive: false });
+      ui('t-fire').addEventListener('touchstart', e => { e.preventDefault(); if (gamePaused) return; setInputMode('touch'); fireSrc.btn = true; syncFire(); }, { passive: false });
       ui('t-fire').addEventListener('touchend', e => { e.preventDefault(); fireSrc.btn = false; syncFire(); }, { passive: false });
       ui('t-fire').addEventListener('touchcancel', () => { fireSrc.btn = false; syncFire(); });
       ui('t-jump').addEventListener('touchstart', e => {
@@ -3006,7 +4086,7 @@
 
       function newGame() {
         clearPause();
-        undergroundArena.visible = false;
+        hideUndergroundArena();                              // sakk / főmenü: a csarnok láthatatlan
         tweens.length = 0; laterQ.length = 0;
         game.playerSide = game.menuSide;
         game.state = startState();
@@ -3031,7 +4111,7 @@
       }
       function toMenu() {
         clearPause();
-        undergroundArena.visible = false;
+        hideUndergroundArena();                              // sakk / főmenü: a csarnok láthatatlan
         mode = 'MENU';
         game.phase = 'MENU';
         ui('chess-hud').classList.add('hidden');
@@ -3043,49 +4123,6 @@
       ui('btn-end-new').addEventListener('click', toMenu);
       ui('btn-end-view').addEventListener('click', () => ui('end-screen').classList.add('hidden'));
       ui('btn-cam').addEventListener('click', resetCamera);
-
-      // ===== SZÜNET =====
-      function clearPause() { gamePaused = false; ui('pause-screen').classList.add('hidden'); closeSettings(); }
-      function abortDuel() {                                    // párbaj megszakítása (Főmenü) – onEnd nélkül
-        clearFire();
-        undergroundArena.visible = false;
-        if (duel.bot && duel.bot.mesh) { scene.remove(duel.bot.mesh); duel.bot.mesh = null; }
-        if (duel.playerMesh) { scene.remove(duel.playerMesh); duel.playerMesh = null; }
-        duel.projectiles.forEach(p => scene.remove(p.mesh));
-        duel.projectiles.length = 0;
-        weaponGroup.visible = false;
-        ui('duel-hud').classList.add('hidden');
-        ui('touch-controls').classList.add('hidden');
-        ui('lock-hint').classList.add('hidden');
-        setBanner('');
-        duel.phase = '';
-      }
-      function pauseGame() {
-        if (gamePaused || (mode !== 'CHESS' && mode !== 'DUEL')) return;
-        gamePaused = true;
-        try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (err) {}   // Space/Enter ne nyomjon meg gombot
-        clearFire();
-        for (const k in keys) keys[k] = false;
-        touchMove.x = 0; touchMove.z = 0; joyId = null; joyKnob.style.transform = 'translate(0,0)';
-        ui('pause-screen').classList.remove('hidden');
-        ui('lock-hint').classList.add('hidden');
-        try { if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); } catch (err) {}
-        try { if (audioCtx && audioCtx.suspend) audioCtx.suspend(); } catch (err) {}
-      }
-      function resumeGame() {
-        if (!gamePaused) return;
-        gamePaused = false;
-        ui('pause-screen').classList.add('hidden');
-        try { if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); } catch (err) {}
-        if (mode === 'DUEL' && !touchDevice) lockPointer();          // a #lock-hint-et csak a pointerlockchange kezeli
-      }
-      ui('btn-resume').addEventListener('click', resumeGame);
-      ui('btn-pause').addEventListener('click', pauseGame);
-      ui('btn-pause-duel').addEventListener('click', pauseGame);
-      ui('btn-pause-menu').addEventListener('click', () => {
-        if (mode === 'DUEL') abortDuel();
-        toMenu();
-      });
 
       // ===== BEÁLLÍTÁSOK PANEL =====
       function closeSettings() { ui('settings-screen').classList.add('hidden'); }
@@ -3107,7 +4144,7 @@
       ui('set-pad').addEventListener('input', e => { SETTINGS.padSens = clamp(+e.target.value / 100, 0.3, 2); ui('set-pad-val').textContent = SETTINGS.padSens.toFixed(2) + '×'; saveSettings(); });
       ui('set-deadzone').addEventListener('input', e => { SETTINGS.deadzone = clamp(+e.target.value / 100, 0.05, 0.35); ui('set-deadzone-val').textContent = Math.round(SETTINGS.deadzone * 100) + '%'; saveSettings(); });
       ui('set-autoaim').addEventListener('click', () => { SETTINGS.autoAim = !SETTINGS.autoAim; syncSettingsUI(); saveSettings(); });
-      ui('set-building').addEventListener('change', e => { SETTINGS.bgBuilding = e.target.value === 'school' ? 'school' : 'parliament'; applyBuilding(); saveSettings(); });
+      ui('set-building').addEventListener('change', e => { SETTINGS.bgBuilding = ['parliament', 'school', 'both'].includes(e.target.value) ? e.target.value : 'parliament'; applyBuilding(); saveSettings(); });
       ui('set-quality').addEventListener('change', e => { SETTINGS.quality = ['low', 'medium', 'high'].indexOf(e.target.value) >= 0 ? e.target.value : 'high'; applyQuality(); saveSettings(); });
       ui('btn-settings-reset').addEventListener('click', () => {
         Object.assign(SETTINGS, { volume: 0.8, lookSens: 1.0, padSens: 1.0, deadzone: 0.15, autoAim: true, bgBuilding: 'parliament', quality: 'high' });
@@ -3144,6 +4181,60 @@
         renderer.setSize(window.innerWidth, window.innerHeight);
       });
       animate(performance.now());
+
+// ===== SZÜNET-MENÜ (pause-menu.js) =====
+// Globális szüneteltetés: ESC / P / kontroller Start. Szünetben a főciklus dt = 0, így minden időzítő,
+// lövedék, bot és animáció megáll; a PointerLock elengedődik, hogy a menü egérrel is használható legyen.
+// A Folytatás / ESC / P / Start újbóli megnyomására a játék azonnal folytatódik, és párbajban visszakéri a PointerLock-ot.
+      function clearPause() { gamePaused = false; ui('pause-screen').classList.add('hidden'); closeSettings(); }
+      function abortDuel() {                                    // párbaj megszakítása (Főmenü) – onEnd nélkül
+        clearFire();
+        resetAds();
+        undergroundArena.visible = false;
+        if (duel.bot && duel.bot.mesh) { scene.remove(duel.bot.mesh); duel.bot.mesh = null; }
+        if (duel.playerMesh) { scene.remove(duel.playerMesh); duel.playerMesh = null; }
+        duel.projectiles.forEach(p => scene.remove(p.mesh));
+        duel.projectiles.length = 0;
+        weaponGroup.visible = false;
+        ui('duel-hud').classList.add('hidden');
+        ui('touch-controls').classList.add('hidden');
+        ui('lock-hint').classList.add('hidden');
+        setBanner('');
+        duel.phase = '';
+      }
+      function pauseGame() {
+        if (gamePaused || (mode !== 'CHESS' && mode !== 'DUEL')) return;
+        gamePaused = true;
+        try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (err) {}   // Space/Enter ne nyomjon meg gombot
+        clearFire();
+        for (const k in keys) keys[k] = false;
+        touchMove.x = 0; touchMove.z = 0; joyId = null; joyKnob.style.transform = 'translate(0,0)';
+        ui('pause-screen').classList.remove('hidden');
+        ui('lock-hint').classList.add('hidden');
+        try { if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); } catch (err) {}
+        try { if (audioCtx && audioCtx.suspend) audioCtx.suspend(); } catch (err) {}
+      }
+      function resumeGame() {
+        if (!gamePaused) return;
+        gamePaused = false;
+        ui('pause-screen').classList.add('hidden');
+        try { if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); } catch (err) {}
+        if (mode === 'DUEL' && !touchDevice && inputMode !== 'pad') lockPointer();          // a #lock-hint-et csak a pointerlockchange kezeli
+      }
+      ui('btn-resume').addEventListener('click', resumeGame);
+      ui('btn-pause').addEventListener('click', pauseGame);
+      ui('btn-pause-duel').addEventListener('click', pauseGame);
+      ui('btn-pause-menu').addEventListener('click', () => {        // Kilépés: vissza a főmenübe
+        if (mode === 'DUEL') abortDuel();
+        toMenu();
+      });
+      ui('btn-restart').addEventListener('click', () => {          // Újraindítás: új játék ugyanazzal az oldallal
+        if (mode === 'DUEL') abortDuel();
+        newGame();
+      });
+      // egységes váltás: ESC / P / Start
+      function togglePause() { if (gamePaused) resumeGame(); else pauseGame(); }
+
 
     })();
   </script>

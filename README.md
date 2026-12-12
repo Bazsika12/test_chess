@@ -44,12 +44,26 @@ A párbaj nem a felszínen zajlik, hanem a sakktábla alatt, egy zárt föld ala
 - **Sakk módban a csarnok láthatatlan**, a felszíni talaj és a tábla takarja.
 - **Párbaj indulásakor** a csarnok megjelenik, a párbaj végén (vagy Főmenüben) újra eltűnik.
 - A csarnokot pontlámpák világítják meg, a napfény nem éri (csak árnyék).
+- **Külön modul (`underground-arena.js`):** a csarnok építése és a láthatóság-kezelés egy helyen van: `showUndergroundArena()` (megjelenít és spawn-tiszta elrendezést választ), `hideUndergroundArena()` (elrejt), `spawnLaneClear(idx)` (a spawn-sáv ellenőrzése).
+- **Spawn-tisztás:** a játékos és a bot kezdőpontja (z = ±12) és a középpont közötti sáv (|x| ≤ 1.8) minden elrendezésben szabad. A szabályt sértő elrendezés nem kerül sorsolásra (a Bunker két fedezékét így széthúztuk).
+- **Rejtett állapotban** a csarnok nincs a renderelőben, a fénypontjai nem számítanak a fényszámításba, az ütközési és lövedék-logika csak párbajban fut.
 - **4 fedezék-elrendezés**, véletlenszerűen, egymás utáni ismétlés nélkül:
   1. **Bunker** – zárt, U-alakú fal, résekkel.
   2. **Raktárcsarnok** – ládák sorban, középen oszlop.
   3. **Rámpás gyakorlótér** – lépcsős blokkok és magas torony (a rámpák csak látványos lejtők, nem járhatók).
   4. **Oszlopcsarnok** – teljes magasságú oszlopok rácsban.
 - A határoló falak és az oszlopok ütköznek, takarnak és lövedéket fognak fel. A bot 35% HP alatt fedezéket keres a bejárt elrendezésben.
+
+## Háttér-épületek (buildings-environment.js)
+A sakktábla mögött a központi helyszínen két 3D épület áll: az Országház (`parliament-3d.js`) és a szegedi iskolaépület (`school-campus.js`). A beállításokban választható, hogy csak az egyik, vagy mindkettő (kombinált) látszódjon, egymás mellett.
+- **Elhelyezés:** a helyszín középpontja (0, -122). Kombinált módban az Országház x = -70, az iskola x = 70 pontban áll, a homlokzatok a tábla felé néznek.
+- **Összevonás (draw call-optimalizálás):** az épületek dobozos elemei anyag és árnyék-beállítás szerint egy geometriába vannak összevonva (`optimizeBuilding`). Az épület-meshek száma 1211-ről 362-re csökkent (ez az épületek saját elemszáma, nem a teljes renderer draw call-szám; a teljes jelenetben a valós érték többszöröse ennek, és élő böngészőben kell mérni).
+- **Árnyékoptimalizálás:** csak a szerkezeti elemek (falak, pillérek, lépcsők) vetnek árnyékot, a díszítő elemek nem.
+- **Statikus épületek:** a távoli épületek elemeinek mátrixa befagyasztva (`matrixAutoUpdate = false`), az épületek nem fogadnak és nem vetnek árnyékot (`BLDG_RECEIVE_SHADOW`, `BLDG_CAST_SHADOW`, valamint a `parliament-3d.js` és a `school-campus.js` modul-szintű kapcsolói). A nap (45, 75, 40) felől világít, az épületek árnyéka a játéktértől elfelé esne.
+- **Árnyékkamera:** ±60-as keret (2048×2048-as térkép), `near = 20`, `far = 200`; a mélységtartomány a számolt fényirányból származik. A fák csak akkor vetnek árnyékot, ha az árnyékuk a ±60-as játéktérre esik.
+- **Ütközés:** pontos AABB (tengelyhez igazított doboz) ütközési lista épül a falakból, oszlopokból és lépcsőkből; a hengeres és kúpos elemek, valamint a kupola, timpanon, támpillérek és fák befoglaló dobozukkal szerepelnek. A vékony díszelemek (0.3 egységnél keskenyebb) nem ütköznek. Az ütközés-lista a világkoordinátákban van, az elforgatás és az eltolás után.
+- **Kamera-ütközés:** a sakk-kamera nem megy át az épületen; a kamera a legelső ütközési pontig húzódik vissza (`clampCameraToBuildings`).
+- **Korlát:** a sakk-kamera továbbra is körpályán (orbit) mozog a tábla körül; az épületek közé szabad sétálás nincs.
 
 ## Szünet
 A **⏸ Szünet** gomb a sakk-HUD-on és a párbaj-HUD tetején látható (mobilon és PC-n is). `ESC` vagy `P` szintén megállítja a játékot; szünetben mindkettő folytatja. Párbajban bármely fázisban (visszaszámlálás, harc, kimenetel, emote) a pointer lock megszűnése (pl. ESC) automatikusan szünetet vált ki. Szünet alatt a kurzor szabad, a `#lock-hint` nem látszik, és minden megáll: a sakkbot gondolkodása, a párbaj visszaszámlálója, a bot mozgása és lövései, a lövedékek, animációk, effektek és a hangok. A sötét **SZÜNET** panelen a **Folytatás** újraindítja a játékot (visszakéri a pointer lockot és a hangot), a **Főmenü** megszakítja a futó játékot. Főmenübe lépéskor, új játék és párbaj indításakor a szünet állapota alaphelyzetbe áll.
@@ -64,19 +78,50 @@ A kontroller automatikusan csatlakozik (a csatlakozáskor **🎮 Kontroller csat
 - Jobb kar: kamera forgatása; `LB` / `RB`: zoom; `Y`: kamera-reset.
 
 **Párbaj:**
-- Bal kar: mozgás és oldalazás; jobb kar: célzás.
-- `R2/RT` vagy `A`: lövés; `B` vagy `X`: ugrás; `L3` vagy `LB`: futás.
-- **Auto-Aim** (Beállítások, alapból BE): kontrolleres célzásnál lágy célsegítés a ±30°-os kúpban lévő, nem takart ellenfél felé. Egérnél és érintésnél nincs rásegítés.
+- Bal kar: mozgás és oldalazás; jobb kar: célzás (a holtzónán túli kitérés exponenciális görbével, így a finom célzás is pontos).
+- `A`: ugrás. Az ugrás-kérés rövid ideig él: ha a landolás előtt nyomod meg, a földet érés után is elugrik.
+- `RT`, `RB` vagy `X`: lövés. `LT`: célzás (ADS). `L3`: futás. `Start`: szünet.
+- **Auto-Aim** (Beállítások, alapból BE): kontrolleres célzásnál lágy célsegítés a ±30°-os kúpban lévő, nem takart ellenfél felé. Két célpontra (mellkas és fej) céloz; a rögzített célpontot a jobb kar kis mozgása nem old fel, csak szándékos, nagy kitérés. Egérnél és érintésnél nincs rásegítés.
 
 **Szünet:** `Start` szünetet vált sakkban és párbajban is; szünetben `A` vagy `Start` folytat.
 
 ## 3D fejek és arcok
-Minden szereplő (32 karakter) valódi 3D fejet kap (`THREE.Group`, `build3DHead`), a lapos arcképek a 3D térből kikerültek. A 2D portrék továbbra is a HUD-on (`#fl-face`, `#fr-face`) látszanak.
+Minden szereplő (32 karakter) valódi 3D fejet kap (`THREE.Group`, `build3DHead`, a `character-heads.js` modulban). A 2D portrék a HUD-on (`#fl-face`, `#fr-face`) látszanak.
+- **Egységes külső:** a bőrszín, a haj, a szemszín, a szemüveg, a szőrzet és a hangulat egyetlen forrásból (`charLook`) jön. A 2D HUD-portré és a 3D fej ugyanezt olvassa, így a karakter a táblán, a párbajban és a HUD-on is ugyanúgy néz ki.
 - **Fej:** bőrszínű gömb-koponya, két 3D fül, fehér szemgolyók sötét pupillákkal, karakterenként eltérő szögű és vastagságú szemöldökök, kiemelkedő orr.
 - **Száj:** többféle forma (mosoly, vigyor, nyitott száj, lapos vonal). Lövéskor a bot nyitott szájjal lő, találatkor lapos vonalra vált, emote közben vigyorog vagy kiabál.
-- **Haj és szőrzet:** karakterenként változó frizura (rövid, oldalt fésült, göndör, kontyos, hosszú, borotvált), bajusz vagy szakáll, esetenként szemüvegkeret.
-- **Szerepek:** a bástyák vonatvezetői sapkát viselnek (a tábor színű szalaggal), a királyok 3D aranykoronát. A lovas bábu lovasa emberi fej.
+- **Haj és szőrzet:** karakterenként változó frizura (rövid, oldalt fésült, göndör, kontyos, hosszú, borotvált), bajusz, szakáll vagy borosta, esetenként szemüvegkeret.
+- **Szerepek:** a bástyák vonatvezetői sapkát viselnek (a tábor színű szalaggal), a királyok 3D aranykoronát, a vezérek arany diadémet. A mozdonyvezető-szereplők mindig sapkát viselnek. A lovas bábu lovasa emberi fej.
+- **Illesztés (`HEAD_FIT`):** minden bábun a fej alja a törzs tetejébe süllyed néhány tizedet (nyak), így nem lebeg és nem is áll bele a testbe. A bástya fejét a merlonok közé illesztettük, a huszár füleit a lovasfej mellé tettük.
 - A bábuk és a párbajozó karakterek is ugyanazt a fejet használják.
+
+## Fejlövés (v18)
+- **Fej-hitbox:** a fej külön gömb (`HEADSHOT.radius` = 0.3), a fej középpontja a harcos gyökeréhez képest 1.85 magasan van, így ugrás közben is a fejet követi.
+- **Sorrend:** ha a lövedék a fej gömbjén halad át (vagy a pályája a fejen megy át), az fejlövés, még akkor is, ha a törzs-henger előbb érné. A törzs-találat az alap sebzés.
+- **Sebzés:** fejlövésnél `HEADSHOT.mult` = 1.6× sebzés, a sebzésszám arany színű és `FEJLÖVÉS` felirattal jelenik meg, a találat hangja és a célkereszt-jelzés is külön van.
+- **Játékos feje:** a bot lövései ugyanígy számítanak, a játékos fejét a szeme alatt lévő gömb jelzi.
+
+## Célzás és lövés (v15)
+- **Célzás (ADS):** jobb egérgomb (párbajban), gamepad `LT` (6). A nézet szűkül, a fegyver a szemhez mozdul, és a nézési érzékenység lassabb a pontosabb célzásért.
+- **Lövés:** bal egérgomb, `F`, `R2/RT` vagy `A` – a célzástól függetlenül.
+- **Találat:** a lövedék minden lépésben szakaszként (az előző és az aktuális pozíció között) vizsgálja a célpontot, így gyors lövés sem ugrik át ellenfelet. Akadályba csapódáskor szikra jelzi a becsapódást.
+- **Botok:** simább mozgás – az oldalazás lassabban, fokozatosan vált, a cikkcakk lassabb, az ugrás ritkább.
+
+## Mobil és kiegészítések (v15)
+- Érintőképernyőn és gamepad-használatkor a `#lock-hint` tipp rejtve van, nem takarja a képernyőt.
+- A bástyák és a lovasok fejei a törzs/ló tetején ülnek, nem süllyednek bele.
+- A párbaj-aréna kezdőpontjai előtt szabad a kilátás: a fedezékek nem állnak a játékos és a bot elé.
+- A győzelmi emote-kamera fix magasságban, biztonságos távolságból nézi a győztest, és nem kerül falba vagy akadályba.
+
+## Szünet-menü (pause-menu.js)
+A szüneteltetés logikája külön forrásfájlban van (`pause-menu.js`, a játék kódjának végén töltődik be).
+- **Megnyitás / bezárás:** `ESC`, `P`, kontroller `Start`, vagy a ⏸ Szünet gomb.
+- **Megáll:** a főciklus léptetése (dt = 0), az időzítők, a lövedékek, a bot AI és a karakteranimációk. A hangok is szünetelnek.
+- **Egérkurzor:** a szünet alatt a PointerLock elengedődik, a menü egérrel is használható.
+- **Gombok:** ▶ Folytatás, ⚙ Beállítások, ↻ Újraindítás (új játék ugyanazzal az oldallal), ⌂ Kilépés a főmenübe.
+- **Folytatás:** a Folytatás gombbal, `P`-vel vagy `Start`-tal; párbajban a PointerLock visszakérése is megtörténik.
+
+*Megjegyzés:* böngészőtől függően az `ESC` először a böngésző egérzárát oldja fel (ez is szünetet vált ki). Ha a zárat újra kell kérni, a `P`, a `Start` vagy a Folytatás gomb a megbízhatóbb.
 
 ## Beállítások
 A főmenü és a szünet panel **⚙ Beállítások** gombjával érhető el. A beállítások a böngészőben (`localStorage`) mentődnek:
@@ -85,7 +130,7 @@ A főmenü és a szünet panel **⚙ Beállítások** gombjával érhető el. A 
 - **Kontroller érzékenység** (alap 1.00×): a jobb kar célzási sebessége.
 - **Kontroller holtzóna** (alap 15%, tartomány 5–35%).
 - **Auto-Aim** (alap BE): a kontroller/nyilas célsegítés ki- és bekapcsolása.
-- **Háttérépület** (alap Országház): az Iskolaépület-váltás előkészítve; jelenleg csak az Országház modell érhető el.
+- **Háttérépület** (alap Országház): Országház, Iskolaépület vagy Mindkettő (kombinált) – a helyszín-elrendezés azonnal változik.
 - **Grafikai minőség** (alap Magas): Alacsony / Közepes / Magas – árnyékok be/ki és felbontás, a szikra- és szilánkszám csökkentése.
 - **Alapértékek** gomb visszaállítja a fenti értékeket.
 
@@ -98,7 +143,7 @@ A Beállítások panel alján három rész: **Mobil**, **Egér + billentyűzet**
 | **PC** | Bal klikk: választás • jobb gomb/húzás: kamera • görgő: nagyítás • `R`: kamera-reset | `W A S D` mozgás • egér célzás • **bal gomb vagy `F`**: lövés • `Shift` futás • `Space`: ugrás |
 | **Mobil / tablet** | Koppintás: választás • húzás: kamera | Bal joystick: mozgás • **a kijelző húzása csak céloz** • **lőni kizárólag a 🔥 LÖVÉS gombbal lehet** • ⤒ ugrás |
 | **Smart TV távirányító / csak billentyűzet** | – | `↑`/`↓` mozgás • `←`/`→` fordulás • `Enter` / `OK` / `F`: lövés • `Space` vagy `0`: ugrás |
-| **Kontroller (Gamepad)** | – | Bal kar: mozgás • jobb kar: célzás • `R2`/`RT`/`A`: lövés • `B`/`X`: ugrás |
+| **Kontroller (Gamepad)** | – | Bal kar: mozgás • jobb kar: célzás • `RT`/`RB`/`X`: lövés • `A`: ugrás • `LT`: célzás (ADS) |
 
 * **Többujjas érintés:** az egyik ujj a joystickkal mozog, a másik a kijelzőt húzva céloz, a harmadik a 🔥 gombbal lő – véletlen lövés nélkül, mert a kijelző érintése sosem lő. A játék letiltja a görgetést és a szövegkijelölést, és a párbaj végén (`endDuel`) a lövés/célzás állapota mindig törlődik.
 * **Auto-Aim:** nyílgombokkal, távirányítóval vagy kontrollerrel játszva lágy célzásrásegítés kapcsol be: ha az ellenfél a célkeresztől kb. ±30°-os kúpban van és nincs takarásban, a célkereszt finoman rásimul. Egérrel és érintéssel nincs rásegítés.
