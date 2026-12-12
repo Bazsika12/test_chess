@@ -129,3 +129,6 @@ function hideUndergroundArena() {
   arenaVisible = false;
   undergroundArena.visible = false;
 }
+
+// A eddig felépített jelenet-gyökerek statikus környezetnek számítanak a diagnosztikában (a bábuk és harcosok ezután jönnek létre).
+markStaticBaseline();

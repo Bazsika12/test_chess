@@ -267,7 +267,7 @@
       <h3>🎮 Irányítás súgó</h3>
       <div class="help-box">
         <p><b>📱 Mobil</b></p>
-        <ul><li>Sakk: koppintás = választás, húzás = kamera.</li><li>Párbaj: bal joystick = mozgás, a kijelző húzása = célzás, <b>🔥 LÖVÉS</b> gomb = lövés, ⤒ = ugrás.</li><li>⏸ Szünet gomb a képernyő tetején.</li></ul>
+        <ul><li>Sakk: koppintás = választás, húzás = kamera.</li><li>Párbaj: bal joystick = mozgás, a kijelző húzása = célzás, <b>koppintás</b> = lövés, ⤒ = ugrás.</li><li>⏸ Szünet gomb a képernyő tetején.</li></ul>
         <p style="margin-top:8px"><b>🖱 Egér + billentyűzet</b></p>
         <ul><li>Sakk: bal klikk = választás, jobb gomb/húzás = kamera, görgő = nagyítás, <b>R</b> = kamera-reset.</li><li>Párbaj: <b>W A S D</b> mozgás, egér célzás, <b>bal gomb vagy F</b> lövés, <b>Shift</b> futás, <b>Space</b> ugrás.</li><li><b>ESC</b> vagy <b>P</b> = szünet / folytatás.</li></ul>
         <p style="margin-top:8px"><b>🎮 Kontroller / Smart TV távirányító</b></p>
@@ -290,7 +290,6 @@
   <div id="touch-controls" class="hidden">
     <div id="joystick-zone"><div id="joystick-knob"></div></div>
     <div class="t-btns">
-      <button id="t-fire" class="t-btn" style="border-color:#EF4444">🔥 LÖVÉS</button>
       <button id="t-jump" class="t-btn" style="border-color:#38BDF8">⤒ UGRÁS</button>
     </div>
   </div>
@@ -984,10 +983,31 @@
       sun.shadow.camera.near = 20;
       sun.shadow.camera.far = 200;
       sun.shadow.camera.updateProjectionMatrix();
+      // Shadow acne elleni védelem. A texel mérete = keret (120 egység) / térkép-méret; a normalBias ~1.4 texel (a lapos beesésnél is tiszta felület,
+      // a bábuk talpánál nincs észrevehető "lebegés"), a bias a 180 egységes mélységtartományhoz (far - near) ~0.07 egységnek felel meg.
+      function setShadowBias(mapSize) {
+        sun.shadow.bias = -0.0004;
+        sun.shadow.normalBias = 1.4 * 120 / mapSize;
+      }
+      setShadowBias(2048);
       scene.add(sun);
       scene.add(sun.target);
 
       const stdMat = (color, o) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.8 }, o || {}));
+      // Soha nem mozgó, ismétlődő elemek (fák, lámpák, zászlók, tábla-keret): közös anyag, és a buildings-environment.js
+      // flushStaticParts() függvénye anyagonként egyetlen BufferGeometry-be vonja össze őket (kevesebb draw call, nincs mátrixszámolás).
+      const STATIC_PARTS = [], TREE_INFO = [];
+      const SHARED_MATS = {};
+      const sharedMat = (key, make) => SHARED_MATS[key] || (SHARED_MATS[key] = make());
+      function addStatic(geo, mat, x, y, z, opt) {
+        opt = opt || {};
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(x, y, z);
+        m.castShadow = !!opt.cast;
+        m.receiveShadow = !!opt.receive;
+        STATIC_PARTS.push({ mesh: m, parent: opt.parent || scene });
+        return m;
+      }
       function addBox(w, h, d, x, y, z, mat, parent, shadow) {
         const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
         m.position.set(x, y, z);
@@ -1016,6 +1036,7 @@
       const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ map: makeTileTexture(), roughness: 0.95 }));
       ground.rotation.x = -Math.PI / 2;
       ground.receiveShadow = true;
+      if (ground.updateMatrix) { ground.updateMatrix(); ground.matrixAutoUpdate = false; }   // soha nem mozog
       scene.add(ground);
 
       function flatPlane(w, d, x, z, color, y) {
@@ -1023,6 +1044,7 @@
         m.rotation.x = -Math.PI / 2;
         m.position.set(x, y, z);
         m.receiveShadow = true;
+        if (m.updateMatrix) { m.updateMatrix(); m.matrixAutoUpdate = false; }
         scene.add(m);
         return m;
       }
@@ -1033,44 +1055,29 @@
       flatPlane(30, 30, 44, 18, 0x5f9150, 0.014);
 
       function addTree(x, z, s) {
-        const g = new THREE.Group();
         // árnyékvetés csak akkor, ha a fa árnyéka (a korona tetejétől a fény irányában a talajig) a ±60-as játéktérre esik;
         // a fény -x / -z felé dönt, ezért a játéktér szélén álló fák árnyéka a tér kívülére esik, ott nincs mit vetni
         const reach = (7.2 * s) / (SUN_POS[1] - SUN_TGT[1]);
         const castOK = Math.abs(x + (SUN_TGT[0] - SUN_POS[0]) * reach) <= 60 && Math.abs(z + (SUN_TGT[2] - SUN_POS[2]) * reach) <= 60;
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35 * s, 0.5 * s, 3.2 * s, 8), stdMat(0x5b3a1e));
-        trunk.position.y = 1.6 * s;
-        trunk.castShadow = castOK;
-        const crown1 = new THREE.Mesh(new THREE.SphereGeometry(2.4 * s, 12, 10), stdMat(0x2f7d3a));
-        crown1.position.y = 4.4 * s;
-        crown1.castShadow = castOK;
-        const crown2 = new THREE.Mesh(new THREE.SphereGeometry(1.7 * s, 12, 10), stdMat(0x3b8f46));
-        crown2.position.set(0.9 * s, 5.5 * s, 0.4 * s);
-        g.add(trunk, crown1, crown2);
-        g.position.set(x, 0, z);
-        scene.add(g);
+        TREE_INFO.push({ x, z, cast: castOK });
+        addStatic(new THREE.CylinderGeometry(0.35 * s, 0.5 * s, 3.2 * s, 8), sharedMat('trunk', () => stdMat(0x5b3a1e)), x, 1.6 * s, z, { cast: castOK });
+        addStatic(new THREE.SphereGeometry(2.4 * s, 12, 10), sharedMat('crown1', () => stdMat(0x2f7d3a)), x, 4.4 * s, z, { cast: castOK });
+        addStatic(new THREE.SphereGeometry(1.7 * s, 12, 10), sharedMat('crown2', () => stdMat(0x3b8f46)), x + 0.9 * s, 5.5 * s, z + 0.4 * s);
       }
       [[-24, -24], [24, -24], [-30, -8], [30, -8], [-26, 14], [26, 14], [-52, -50], [52, -50], [-40, -84], [40, -84],
        [-62, -66], [62, -66], [-30, -62], [30, -62], [-60, 20], [60, 20], [-20, 30], [20, 30]].forEach(([x, z], i) => addTree(x, z, 0.9 + (i % 3) * 0.12));
 
       function addLamp(x, z) {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 5, 8), stdMat(0x1f2937, { metalness: 0.5 }));
-        post.position.set(x, 2.5, z);
-        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.4, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff2b0 }));
-        bulb.position.set(x, 5.2, z);
-        scene.add(post, bulb);
+        addStatic(new THREE.CylinderGeometry(0.12, 0.16, 5, 8), sharedMat('lampPost', () => stdMat(0x1f2937, { metalness: 0.5 })), x, 2.5, z);
+        addStatic(new THREE.SphereGeometry(0.4, 10, 8), sharedMat('lampBulb', () => new THREE.MeshBasicMaterial({ color: 0xfff2b0 })), x, 5.2, z);
       }
       for (let z = -30; z >= -100; z -= 14) { addLamp(-9, z); addLamp(9, z); }
       [[-17, 17], [17, 17], [-17, -17], [17, -17]].forEach(([x, z]) => addLamp(x, z));
 
       function addFlag(x, z) {
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 16, 8), stdMat(0xe5e7eb, { metalness: 0.6 }));
-        pole.position.set(x, 8, z);
-        scene.add(pole);
+        addStatic(new THREE.CylinderGeometry(0.1, 0.12, 16, 8), sharedMat('flagPole', () => stdMat(0xe5e7eb, { metalness: 0.6 })), x, 8, z);
         [0xce2939, 0xf5f5f5, 0x477050].forEach((col, i) => {
-          const st = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 0.95), new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide }));
-          st.position.set(x + 2.3, 15.2 - i * 0.95, z);
-          scene.add(st);
+          addStatic(new THREE.PlaneGeometry(4.4, 0.95), sharedMat('flag' + col, () => new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide })), x + 2.3, 15.2 - i * 0.95, z);
         });
       }
       addFlag(-38, -30);
@@ -1147,11 +1154,12 @@
         tileMats.push(mat);
       }
       const frameW = 8 * SQ + 3.2;
-      addBox(frameW, 0.56, frameW, 0, 0.0, 0, stdMat(0x4a2f1b, { roughness: 0.6 }), boardGroup, true);
-      addBox(frameW, 0.7, 0.8, 0, 0.1, frameW / 2 - 0.4, stdMat(0x3a2414), boardGroup);
-      addBox(frameW, 0.7, 0.8, 0, 0.1, -frameW / 2 + 0.4, stdMat(0x3a2414), boardGroup);
-      addBox(0.8, 0.7, frameW, frameW / 2 - 0.4, 0.1, 0, stdMat(0x3a2414), boardGroup);
-      addBox(0.8, 0.7, frameW, -frameW / 2 + 0.4, 0.1, 0, stdMat(0x3a2414), boardGroup);
+      const frameBase = sharedMat('frameBase', () => stdMat(0x4a2f1b, { roughness: 0.6 })), frameRail = sharedMat('frameRail', () => stdMat(0x3a2414));
+      addStatic(new THREE.BoxGeometry(frameW, 0.56, frameW), frameBase, 0, 0.0, 0, { cast: true, receive: true, parent: boardGroup });
+      addStatic(new THREE.BoxGeometry(frameW, 0.7, 0.8), frameRail, 0, 0.1, frameW / 2 - 0.4, { parent: boardGroup });
+      addStatic(new THREE.BoxGeometry(frameW, 0.7, 0.8), frameRail, 0, 0.1, -frameW / 2 + 0.4, { parent: boardGroup });
+      addStatic(new THREE.BoxGeometry(0.8, 0.7, frameW), frameRail, frameW / 2 - 0.4, 0.1, 0, { parent: boardGroup });
+      addStatic(new THREE.BoxGeometry(0.8, 0.7, frameW), frameRail, -frameW / 2 + 0.4, 0.1, 0, { parent: boardGroup });
 
       // Lépésjelölők: pötty (sima lépés) és gyűrű (párbaj-lépés)
       const dotGeo = new THREE.CircleGeometry(0.55, 20);
@@ -1928,7 +1936,7 @@ function buildSchoolCampus(THREE) {
 
 const BLDG_SITE = { x: 0, z: -122 };                                              // a központi helyszín (a korábbi Országház helye)
 const BLDG_BOTH = { parliament: { x: -70, z: -122 }, school: { x: 70, z: -122 } }; // kombinált mód: egymás mellett
-const BLDG = { roots: {}, mode: 'parliament', colliders: [], stats: { drawBefore: 0, drawAfter: 0, colliders: 0, shadowCasters: 0, frozen: 0 } };
+const BLDG = { roots: {}, mode: 'parliament', colliders: [], stats: { drawBefore: 0, drawAfter: 0, colliders: 0, shadowCasters: 0, frozen: 0, envBefore: 0, envAfter: 0 } };
 
 // ---------- egységkocka (36 csúcs, ±0.5), saját magunk generáljuk: nem függ a THREE-geometriák belső formájától ----------
 const UNIT_CUBE = (() => {
@@ -2086,6 +2094,142 @@ function optimizeBuilding(root) {
   return { colliders, shadowCasters };
 }
 
+// ---------- statikus környezet (fák, lámpák, zászlók, tábla-keret): összevonás és diagnosztika ----------
+// Tiszta függvény (nincs benne three.js): részek = { pos, nrm, idx|null, A } ahol A a nodeAffine() eredménye.
+// A csúcsokat és normálokat a világ- (szülő-) térbe viszi, az indexeket eltolja, és ha a mátrix tükröz (det < 0), megfordítja a háromszögek körüljárását.
+function mergeGeometryParts(parts) {
+  let nv = 0, ni = 0;
+  for (const p of parts) { nv += p.pos.length / 3; ni += p.idx ? p.idx.length : p.pos.length / 3; }
+  const pos = new Float32Array(nv * 3), nrm = new Float32Array(nv * 3);
+  const idx = nv < 65536 ? new Uint16Array(ni) : new Uint32Array(ni);
+  let vo = 0, io = 0;
+  for (const p of parts) {
+    const L = p.A.L;
+    const det = L[0] * (L[4] * L[8] - L[5] * L[7]) - L[1] * (L[3] * L[8] - L[5] * L[6]) + L[2] * (L[3] * L[7] - L[4] * L[6]);
+    const n = p.pos.length / 3;
+    for (let v = 0; v < n; v++) {
+      const q = applyAff(p.A, [p.pos[v * 3], p.pos[v * 3 + 1], p.pos[v * 3 + 2]]);
+      pos[(vo + v) * 3] = q[0]; pos[(vo + v) * 3 + 1] = q[1]; pos[(vo + v) * 3 + 2] = q[2];
+      const nn = applyNormal(L, [p.nrm[v * 3], p.nrm[v * 3 + 1], p.nrm[v * 3 + 2]]);
+      const len = Math.hypot(nn[0], nn[1], nn[2]) || 1;
+      nrm[(vo + v) * 3] = nn[0] / len; nrm[(vo + v) * 3 + 1] = nn[1] / len; nrm[(vo + v) * 3 + 2] = nn[2] / len;
+    }
+    const tri = (p.idx ? p.idx.length : n) / 3;
+    for (let t = 0; t < tri; t++) {
+      const a = p.idx ? p.idx[t * 3] : t * 3, b = p.idx ? p.idx[t * 3 + 1] : t * 3 + 1, c = p.idx ? p.idx[t * 3 + 2] : t * 3 + 2;
+      idx[io++] = vo + a;
+      idx[io++] = vo + (det < 0 ? c : b);
+      idx[io++] = vo + (det < 0 ? b : c);
+    }
+    vo += n;
+  }
+  return { pos, nrm, idx };
+}
+
+// A scene.js által gyűjtött STATIC_PARTS összevonása: (szülő, anyag, castShadow, receiveShadow) szerint egy-egy mesh.
+// Ami nem vonható össze (nincs geometria-tömb, textúrás anyag), változatlanul a jelenetben marad, de a mátrixa befagy.
+function flushStaticParts() {
+  const byParent = new Map(), matIds = new Map();
+  let kept = 0, made = 0;
+  for (const { mesh, parent } of STATIC_PARTS) {
+    const g = mesh.geometry, mat = mesh.material;
+    const pa = g && g.attributes && g.attributes.position && g.attributes.position.array;
+    const na = g && g.attributes && g.attributes.normal && g.attributes.normal.array;
+    if (!pa || !na || !mat || mat.map || Array.isArray(mat)) {
+      parent.add(mesh);
+      if (mesh.updateMatrix) mesh.updateMatrix();
+      mesh.matrixAutoUpdate = false;
+      kept++;
+      continue;
+    }
+    if (!matIds.has(mat)) matIds.set(mat, matIds.size);
+    const key = matIds.get(mat) + '|' + (mesh.castShadow ? 1 : 0) + '|' + (mesh.receiveShadow ? 1 : 0);
+    if (!byParent.has(parent)) byParent.set(parent, new Map());
+    const groups = byParent.get(parent);
+    if (!groups.has(key)) groups.set(key, { mat, cast: !!mesh.castShadow, recv: !!mesh.receiveShadow, parts: [] });
+    groups.get(key).parts.push({ pos: pa, nrm: na, idx: g.index ? g.index.array : null, A: nodeAffine(mesh) });
+    if (g.dispose) g.dispose();
+  }
+  for (const [parent, groups] of byParent) {
+    for (const G of groups.values()) {
+      const r = mergeGeometryParts(G.parts);
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(r.pos, 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(r.nrm, 3));
+      if (geo.setIndex) geo.setIndex(new THREE.BufferAttribute(r.idx, 1));
+      const m = new THREE.Mesh(geo, G.mat);
+      m.castShadow = G.cast; m.receiveShadow = G.recv;
+      m.matrixAutoUpdate = false;                     // a csúcsok már a szülő terében vannak, az egységmátrix végleges
+      parent.add(m);
+      made++;
+    }
+  }
+  BLDG.stats.envBefore = STATIC_PARTS.length;
+  BLDG.stats.envAfter = made + kept;
+  STATIC_PARTS.length = 0;
+}
+
+// Diagnosztikai összesítő: aktív (látható) meshek, háromszögek és a castShadow === true meshek száma, bontva
+// statikus környezetre (a baseline-ban lévő jelenet-gyökerek: tér, fák, aréna, épületek) és dinamikusra (bábuk, harcosok, lövedékek, effektek).
+// A "renderer" mezők a valódi renderer.info értékei (az utolsó képkockáról).
+let STATIC_BASELINE = null;
+function markStaticBaseline() { STATIC_BASELINE = new Set(scene.children); }
+function sceneStats() {
+  const mk = () => ({ meshes: 0, activeMeshes: 0, triangles: 0, activeTriangles: 0, castShadow: 0, activeCastShadow: 0 });
+  const out = { static: mk(), dynamic: mk() };
+  const tris = o => {
+    const g = o.geometry;
+    if (!g) return 0;
+    if (g.index && g.index.count !== undefined) return g.index.count / 3;
+    if (g.index && g.index.array) return g.index.array.length / 3;
+    const p = g.attributes && g.attributes.position;
+    return p ? (p.count !== undefined ? p.count : p.array ? p.array.length / 3 : 0) / 3 : 0;
+  };
+  const walk = (o, bucket, vis) => {
+    const v = vis && o.visible !== false;
+    if (o.geometry && o.isSprite !== true) {
+      const t = tris(o);
+      bucket.meshes++; bucket.triangles += t;
+      if (o.castShadow === true) bucket.castShadow++;
+      if (v) { bucket.activeMeshes++; bucket.activeTriangles += t; if (o.castShadow === true) bucket.activeCastShadow++; }
+    }
+    for (const c of o.children || []) walk(c, bucket, v);
+  };
+  out.roots = [];                                   // jelenet-gyökerenkénti bontás (csak a vető vagy látható elemet tartalmazók)
+  for (const c of scene.children) {
+    const isStatic = !!(STATIC_BASELINE && STATIC_BASELINE.has(c)), bucket = isStatic ? out.static : out.dynamic, before = { m: bucket.activeMeshes, c: bucket.activeCastShadow };
+    walk(c, bucket, true);
+    const m = bucket.activeMeshes - before.m, cs = bucket.activeCastShadow - before.c;
+    if (m || cs) out.roots.push({ name: c.name || (c.geometry ? 'mesh' : 'group'), bucket: isStatic ? 'static' : 'dynamic', children: (c.children || []).length, activeMeshes: m, activeCastShadow: cs });
+  }
+  out.static.triangles = Math.round(out.static.triangles); out.static.activeTriangles = Math.round(out.static.activeTriangles);
+  out.dynamic.triangles = Math.round(out.dynamic.triangles); out.dynamic.activeTriangles = Math.round(out.dynamic.activeTriangles);
+  out.total = {
+    meshes: out.static.meshes + out.dynamic.meshes, activeMeshes: out.static.activeMeshes + out.dynamic.activeMeshes,
+    activeTriangles: out.static.activeTriangles + out.dynamic.activeTriangles,
+    activeCastShadow: out.static.activeCastShadow + out.dynamic.activeCastShadow
+  };
+  out.env = { mergedFrom: BLDG.stats.envBefore, mergedTo: BLDG.stats.envAfter };
+  try { out.renderer = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries }; } catch (e) { out.renderer = null; }
+  return out;
+}
+try { if (typeof window !== 'undefined') window.fpsChessStats = sceneStats; } catch (e) {}
+// Élő kijelző: az oldal címéhez #stats-ot fűzve (pl. index.html#stats) a bal felső sarokban másodpercenként frissül.
+try {
+  if (typeof location !== 'undefined' && /stats/.test(location.hash || '') && typeof setInterval === 'function') {
+    const box = document.createElement('pre');
+    box.style.cssText = 'position:fixed;left:6px;top:6px;z-index:99;margin:0;padding:6px 8px;font:11px/1.35 monospace;color:#d1fae5;background:rgba(0,0,0,.6);pointer-events:none;white-space:pre';
+    document.body.appendChild(box);
+    setInterval(() => {
+      const s = sceneStats(), r = s.renderer;
+      box.textContent = 'draw calls: ' + (r ? r.calls : '?') + '   háromszög: ' + (r ? r.triangles : '?') +
+        '\nmesh (aktív): ' + s.total.activeMeshes + '   castShadow: ' + s.total.activeCastShadow +
+        '\n  statikus: ' + s.static.activeMeshes + ' mesh / ' + s.static.activeCastShadow + ' vető' +
+        '\n  dinamikus: ' + s.dynamic.activeMeshes + ' mesh / ' + s.dynamic.activeCastShadow + ' vető';
+    }, 1000);
+  }
+} catch (e) {}
+
 // ---------- statikus épületek: befagyasztott mátrixok és árnyékfogadás-kapcsoló ----------
 // A távoli épületek soha nem mozognak: a helyi mátrix egyszer kiszámolódik, utána a három.js nem számolja újra képkockánként.
 // A gyökér (root) mátrixa marad automatikus, mert a helyszín-váltás mozgatja; a gyerekek világmátrixa a gyökér mozgatásakor így is frissül.
@@ -2172,6 +2316,7 @@ function clampCameraToBuildings(cam, target) {
 
 buildBackgroundBuildings();
 setBuildingMode('parliament');
+flushStaticParts();
 
 // ===== FÖLD ALATTI PÁRBAJ-ARÉNA (underground-arena.js) =====
 // Alaphelyzetben láthatatlan (visible = false): a láthatatlan csoport sem a renderelőbe, sem a fénykezelésbe nem kerül,
@@ -2304,6 +2449,9 @@ function hideUndergroundArena() {
   arenaVisible = false;
   undergroundArena.visible = false;
 }
+
+// A eddig felépített jelenet-gyökerek statikus környezetnek számítanak a diagnosztikában (a bábuk és harcosok ezután jönnek létre).
+markStaticBaseline();
 
       // ===== KONTROLLER-MODUL (gamepad-controls.js) =====
       // Különálló bemeneti csatorna: a Gamepad API-t minden képkockában (rAF) olvassa.
@@ -2576,6 +2724,7 @@ function hideUndergroundArena() {
             if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
             sun.shadow.mapSize.width = size; sun.shadow.mapSize.height = size;
           }
+          setShadowBias(size);                                  // a texel mérete a térképpel változik, a bias vele
         } catch (e) {}
       }
       // Háttérépület: előkészítve a váltáshoz (jelenleg csak az Országház modell létezik)
@@ -3028,10 +3177,10 @@ function hideUndergroundArena() {
       const touchMove = { x: 0, z: 0 };
       let locked = false;
       // Lövés-források: egér (bal gomb), 🔥 gomb, billentyű (F / Enter / OK), kontroller. A vászon érintése NEM lő, csak céloz.
-      const fireSrc = { mouse: false, btn: false, key: false, pad: false };
-      const touchIds = new Map();      // pointerId -> {x, y}: a vásznon húzó ujjak (kizárólag célzás)
-      const syncFire = () => { duel.fire = fireSrc.mouse || fireSrc.btn || fireSrc.key || fireSrc.pad; };
-      const clearFire = () => { fireSrc.mouse = false; fireSrc.btn = false; fireSrc.key = false; fireSrc.pad = false; touchIds.clear(); duel.fire = false; };
+      const fireSrc = { mouse: false, key: false, pad: false };   // az érintés nem tartós forrás: a koppintás egy lövés (pointerEnd)
+      const touchIds = new Map();      // pointerId -> {x, y, t0, moved}: a vásznon lévő ujjak (húzás = célzás, rövid koppintás = lövés)
+      const syncFire = () => { duel.fire = fireSrc.mouse || fireSrc.key || fireSrc.pad; };
+      const clearFire = () => { fireSrc.mouse = false; fireSrc.key = false; fireSrc.pad = false; touchIds.clear(); duel.fire = false; };
       let inputMode = 'mouse';         // 'mouse' | 'touch' | 'pad' (nyílgombok / távirányító / kontroller → Auto-Aim)
 
       // Taktikai impulzus-karabély: tok, cső + csőszájfék, kézvédő, tár, markolat, vállra támasz, irányzék, színes jelzősáv
@@ -3261,7 +3410,7 @@ function hideUndergroundArena() {
       }
       let hintTimer = null;
       const IS_TOUCH = ('ontouchstart' in window) || (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0);
-      const HINT_DEFAULT = IS_TOUCH ? 'Bal joystick: mozgás • kijelző húzása: célzás • 🔥 gomb: lövés' : 'WASD mozgás • egér célzás • bal gomb / F: lövés • Space: ugrás • Nyilak, OK, kontroller: Auto-Aim';
+      const HINT_DEFAULT = IS_TOUCH ? 'Bal joystick: mozgás • húzás: célzás • koppintás: lövés' : 'WASD mozgás • egér célzás • bal gomb / F: lövés • Space: ugrás • Nyilak, OK, kontroller: Auto-Aim';
       ui('duel-hint').textContent = HINT_DEFAULT;
       function setHint(text) {
         const h = ui('duel-hint');
@@ -3481,10 +3630,9 @@ function hideUndergroundArena() {
         ui('fr-hp').style.background = bot.side === 0 ? 'linear-gradient(90deg,#D95500,#FF6900)' : 'linear-gradient(90deg,#1B8F58,#23B472)';
         ui('fl-hp').style.width = '100%'; ui('fr-hp').style.width = '100%';
         ui('duel-timer').textContent = DUEL_TIME;
-        if (touchDevice) {                                  // érintős eszközön a 🔥 gomb és a joystick mindig látszik
+        if (touchDevice) {                                  // érintős eszközön a joystick és az ugrás gomb mindig látszik
           const tc = ui('touch-controls');
           tc.classList.remove('hidden'); tc.style.display = 'block';
-          ui('t-fire').style.display = 'block'; ui('t-fire').style.visibility = 'visible';
         }
         setBanner('⚔ HARC!', fighterNames(info), '#FACC15');
         if (inputMode !== 'pad') lockPointer();
@@ -3956,9 +4104,11 @@ function hideUndergroundArena() {
           ptr.id = e.pointerId; ptr.down = true; ptr.x = e.clientX; ptr.y = e.clientY; ptr.moved = 0; ptr.button = e.button;
         } else if (mode === 'DUEL') {
           if (e.pointerType === 'touch') {
-            // A kijelző érintése/húzása CSAK céloz (kamera forgatás); lőni kizárólag a 🔥 gombbal lehet.
+            // A kijelző húzása céloz (kamera forgatás), a rövid, alig mozduló érintés (koppintás) lő (ld. pointerEnd).
+            // Gombok és a joystick-zóna érintése nem kerül ide (nem a vászon az esemény célpontja).
+            if (e.target && e.target.closest && e.target.closest('button, #joystick-zone')) return;
             setInputMode('touch');
-            touchIds.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            touchIds.set(e.pointerId, { x: e.clientX, y: e.clientY, t0: performance.now(), moved: 0 });
           } else if (e.button === 2) {
             setInputMode('mouse'); duel.adsMouse = true;                             // jobb gomb: célzás (ADS), nem lövés
           } else if (e.button === 0) {
@@ -3978,6 +4128,7 @@ function hideUndergroundArena() {
           if (e.pointerType === 'touch') {
             const t = touchIds.get(e.pointerId);
             if (t) {
+              t.moved += Math.hypot(e.clientX - t.x, e.clientY - t.y);
               duel.yaw -= (e.clientX - t.x) * 0.005 * SETTINGS.lookSens;
               duel.pitch = clamp(duel.pitch - (e.clientY - t.y) * 0.005 * SETTINGS.lookSens, -1.2, 1.2);
               t.x = e.clientX; t.y = e.clientY;
@@ -3994,7 +4145,13 @@ function hideUndergroundArena() {
         }
       });
       const pointerEnd = e => {
-        if (touchIds.has(e.pointerId)) { touchIds.delete(e.pointerId); syncFire(); }
+        const tt = touchIds.get(e.pointerId);
+        if (tt) {
+          touchIds.delete(e.pointerId); syncFire();
+          // koppintás = egy lövés: felengedés (nem megszakítás), FIGHT fázis, nincs szünet, kis mozgás és rövid érintés
+          if (e.type === 'pointerup' && e.pointerType === 'touch' && mode === 'DUEL' && duel.phase === 'FIGHT' && !gamePaused &&
+              tt.moved < 12 && performance.now() - tt.t0 < 260) playerFire();
+        }
         if (e.pointerType !== 'touch' && e.button === 0 && fireSrc.mouse) { fireSrc.mouse = false; syncFire(); }
         if (e.pointerType !== 'touch' && (e.button === 2 || e.type === 'pointercancel')) duel.adsMouse = false;
         if (mode !== 'DUEL' && ptr.down && e.pointerId === ptr.id) {
@@ -4056,9 +4213,6 @@ function hideUndergroundArena() {
       const joyEnd = e => { for (const t of e.changedTouches) if (t.identifier === joyId) { joyId = null; joyKnob.style.transform = 'translate(0,0)'; touchMove.x = 0; touchMove.z = 0; } };
       joyZone.addEventListener('touchend', joyEnd);
       joyZone.addEventListener('touchcancel', joyEnd);
-      ui('t-fire').addEventListener('touchstart', e => { e.preventDefault(); if (gamePaused) return; setInputMode('touch'); fireSrc.btn = true; syncFire(); }, { passive: false });
-      ui('t-fire').addEventListener('touchend', e => { e.preventDefault(); fireSrc.btn = false; syncFire(); }, { passive: false });
-      ui('t-fire').addEventListener('touchcancel', () => { fireSrc.btn = false; syncFire(); });
       ui('t-jump').addEventListener('touchstart', e => {
         e.preventDefault();
         if (gamePaused) return;

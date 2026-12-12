@@ -61,6 +61,9 @@ A sakktábla mögött a központi helyszínen két 3D épület áll: az Országh
 - **Árnyékoptimalizálás:** csak a szerkezeti elemek (falak, pillérek, lépcsők) vetnek árnyékot, a díszítő elemek nem.
 - **Statikus épületek:** a távoli épületek elemeinek mátrixa befagyasztva (`matrixAutoUpdate = false`), az épületek nem fogadnak és nem vetnek árnyékot (`BLDG_RECEIVE_SHADOW`, `BLDG_CAST_SHADOW`, valamint a `parliament-3d.js` és a `school-campus.js` modul-szintű kapcsolói). A nap (45, 75, 40) felől világít, az épületek árnyéka a játéktértől elfelé esne.
 - **Árnyékkamera:** ±60-as keret (2048×2048-as térkép), `near = 20`, `far = 200`; a mélységtartomány a számolt fényirányból származik. A fák csak akkor vetnek árnyékot, ha az árnyékuk a ±60-as játéktérre esik.
+- **Statikus környezet összevonása:** a fák (54 elem), a lámpák (32), a zászlók (8) és a tábla-keret (5) közös anyagot használnak, és a `flushStaticParts()` anyagonként, `castShadow`/`receiveShadow` szerint egy-egy `BufferGeometry`-be vonja össze őket: 99 mesh helyett 13. Az összevont meshek mátrixa befagyasztva; a talaj és a pázsit mátrixa is. A sakkmezők (interaktívak) és a bábuk nem vonódnak össze.
+- **Árnyék-acne védelem:** `sun.shadow.bias = -0.0004`, `normalBias = 1.4 texel` (a texel = 120 egység / térkép-mérete), a minőségváltással (2048 / 1024) együtt frissül. A pontos érték élő böngészőben finomhangolható.
+- **Diagnosztika:** a böngésző konzoljában `fpsChessStats()` visszaadja az aktív meshek, a háromszögek és a `castShadow` meshek számát, bontva statikus környezetre és dinamikus elemekre (bábuk, harcosok), gyökerenkénti bontással, és a valódi `renderer.info` értékeit (draw calls, háromszög). Az oldal címéhez `#stats`-ot fűzve (`index.html#stats`) másodpercenként frissülő kijelző jelenik meg a bal felső sarokban.
 - **Ütközés:** pontos AABB (tengelyhez igazított doboz) ütközési lista épül a falakból, oszlopokból és lépcsőkből; a hengeres és kúpos elemek, valamint a kupola, timpanon, támpillérek és fák befoglaló dobozukkal szerepelnek. A vékony díszelemek (0.3 egységnél keskenyebb) nem ütköznek. Az ütközés-lista a világkoordinátákban van, az elforgatás és az eltolás után.
 - **Kamera-ütközés:** a sakk-kamera nem megy át az épületen; a kamera a legelső ütközési pontig húzódik vissza (`clampCameraToBuildings`).
 - **Korlát:** a sakk-kamera továbbra is körpályán (orbit) mozog a tábla körül; az épületek közé szabad sétálás nincs.
@@ -141,13 +144,13 @@ A Beállítások panel alján három rész: **Mobil**, **Egér + billentyűzet**
 | Eszköz | Sakk | Párbaj |
 | :--- | :--- | :--- |
 | **PC** | Bal klikk: választás • jobb gomb/húzás: kamera • görgő: nagyítás • `R`: kamera-reset | `W A S D` mozgás • egér célzás • **bal gomb vagy `F`**: lövés • `Shift` futás • `Space`: ugrás |
-| **Mobil / tablet** | Koppintás: választás • húzás: kamera | Bal joystick: mozgás • **a kijelző húzása csak céloz** • **lőni kizárólag a 🔥 LÖVÉS gombbal lehet** • ⤒ ugrás |
+| **Mobil / tablet** | Koppintás: választás • húzás: kamera | Bal joystick: mozgás • **a kijelző húzása: célzás** • **a kijelző rövid koppintása: egy lövés** • ⤒ ugrás |
 | **Smart TV távirányító / csak billentyűzet** | – | `↑`/`↓` mozgás • `←`/`→` fordulás • `Enter` / `OK` / `F`: lövés • `Space` vagy `0`: ugrás |
 | **Kontroller (Gamepad)** | – | Bal kar: mozgás • jobb kar: célzás • `RT`/`RB`/`X`: lövés • `A`: ugrás • `LT`: célzás (ADS) |
 
-* **Többujjas érintés:** az egyik ujj a joystickkal mozog, a másik a kijelzőt húzva céloz, a harmadik a 🔥 gombbal lő – véletlen lövés nélkül, mert a kijelző érintése sosem lő. A játék letiltja a görgetést és a szövegkijelölést, és a párbaj végén (`endDuel`) a lövés/célzás állapota mindig törlődik.
+* **Többujjas érintés:** az egyik ujj a joystickkal mozog, a másik a kijelzőt húzva céloz, a másik ujj koppintása lő. Lövésnek számít a rövid (260 ms-nál rövidebb), alig mozduló (12 px alatti) érintés; a húzás, a hosszú nyomás és a megszakadt érintés nem lő. Dedikált tűz gomb nincs; tartós tűz érintéssel nincs, minden koppintás egy lövés. A játék letiltja a görgetést és a szövegkijelölést, és a párbaj végén (`endDuel`) a lövés/célzás állapota mindig törlődik.
 * **Auto-Aim:** nyílgombokkal, távirányítóval vagy kontrollerrel játszva lágy célzásrásegítés kapcsol be: ha az ellenfél a célkeresztől kb. ±30°-os kúpban van és nincs takarásban, a célkereszt finoman rásimul. Egérrel és érintéssel nincs rásegítés.
-* **Telefon:** a vezérlők `100dvh` magasságra és biztonságos alsó margóra (`safe-area-inset-bottom`) igazodnak, így a 🔥 gomb nem tűnik el a böngésző alsó sávja mögött.
+* **Telefon:** a vezérlők `100dvh` magasságra és biztonságos alsó margóra (`safe-area-inset-bottom`) igazodnak, így az ugrás gomb nem tűnik el a böngésző alsó sávja mögött.
 * **Álló képernyő:** portré képaránynál a sakk-kamera automatikusan távolabb megy, így az egész 8×8-as tábla egyben látszik.
 
 A bot nehézsége (Újonc / Taktikus / Nagymester) a sakkozás erejét és a párbaj-célzást is módosítja.

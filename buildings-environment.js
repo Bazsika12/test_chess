@@ -6,7 +6,7 @@
 
 const BLDG_SITE = { x: 0, z: -122 };                                              // a központi helyszín (a korábbi Országház helye)
 const BLDG_BOTH = { parliament: { x: -70, z: -122 }, school: { x: 70, z: -122 } }; // kombinált mód: egymás mellett
-const BLDG = { roots: {}, mode: 'parliament', colliders: [], stats: { drawBefore: 0, drawAfter: 0, colliders: 0, shadowCasters: 0, frozen: 0 } };
+const BLDG = { roots: {}, mode: 'parliament', colliders: [], stats: { drawBefore: 0, drawAfter: 0, colliders: 0, shadowCasters: 0, frozen: 0, envBefore: 0, envAfter: 0 } };
 
 // ---------- egységkocka (36 csúcs, ±0.5), saját magunk generáljuk: nem függ a THREE-geometriák belső formájától ----------
 const UNIT_CUBE = (() => {
@@ -164,6 +164,142 @@ function optimizeBuilding(root) {
   return { colliders, shadowCasters };
 }
 
+// ---------- statikus környezet (fák, lámpák, zászlók, tábla-keret): összevonás és diagnosztika ----------
+// Tiszta függvény (nincs benne three.js): részek = { pos, nrm, idx|null, A } ahol A a nodeAffine() eredménye.
+// A csúcsokat és normálokat a világ- (szülő-) térbe viszi, az indexeket eltolja, és ha a mátrix tükröz (det < 0), megfordítja a háromszögek körüljárását.
+function mergeGeometryParts(parts) {
+  let nv = 0, ni = 0;
+  for (const p of parts) { nv += p.pos.length / 3; ni += p.idx ? p.idx.length : p.pos.length / 3; }
+  const pos = new Float32Array(nv * 3), nrm = new Float32Array(nv * 3);
+  const idx = nv < 65536 ? new Uint16Array(ni) : new Uint32Array(ni);
+  let vo = 0, io = 0;
+  for (const p of parts) {
+    const L = p.A.L;
+    const det = L[0] * (L[4] * L[8] - L[5] * L[7]) - L[1] * (L[3] * L[8] - L[5] * L[6]) + L[2] * (L[3] * L[7] - L[4] * L[6]);
+    const n = p.pos.length / 3;
+    for (let v = 0; v < n; v++) {
+      const q = applyAff(p.A, [p.pos[v * 3], p.pos[v * 3 + 1], p.pos[v * 3 + 2]]);
+      pos[(vo + v) * 3] = q[0]; pos[(vo + v) * 3 + 1] = q[1]; pos[(vo + v) * 3 + 2] = q[2];
+      const nn = applyNormal(L, [p.nrm[v * 3], p.nrm[v * 3 + 1], p.nrm[v * 3 + 2]]);
+      const len = Math.hypot(nn[0], nn[1], nn[2]) || 1;
+      nrm[(vo + v) * 3] = nn[0] / len; nrm[(vo + v) * 3 + 1] = nn[1] / len; nrm[(vo + v) * 3 + 2] = nn[2] / len;
+    }
+    const tri = (p.idx ? p.idx.length : n) / 3;
+    for (let t = 0; t < tri; t++) {
+      const a = p.idx ? p.idx[t * 3] : t * 3, b = p.idx ? p.idx[t * 3 + 1] : t * 3 + 1, c = p.idx ? p.idx[t * 3 + 2] : t * 3 + 2;
+      idx[io++] = vo + a;
+      idx[io++] = vo + (det < 0 ? c : b);
+      idx[io++] = vo + (det < 0 ? b : c);
+    }
+    vo += n;
+  }
+  return { pos, nrm, idx };
+}
+
+// A scene.js által gyűjtött STATIC_PARTS összevonása: (szülő, anyag, castShadow, receiveShadow) szerint egy-egy mesh.
+// Ami nem vonható össze (nincs geometria-tömb, textúrás anyag), változatlanul a jelenetben marad, de a mátrixa befagy.
+function flushStaticParts() {
+  const byParent = new Map(), matIds = new Map();
+  let kept = 0, made = 0;
+  for (const { mesh, parent } of STATIC_PARTS) {
+    const g = mesh.geometry, mat = mesh.material;
+    const pa = g && g.attributes && g.attributes.position && g.attributes.position.array;
+    const na = g && g.attributes && g.attributes.normal && g.attributes.normal.array;
+    if (!pa || !na || !mat || mat.map || Array.isArray(mat)) {
+      parent.add(mesh);
+      if (mesh.updateMatrix) mesh.updateMatrix();
+      mesh.matrixAutoUpdate = false;
+      kept++;
+      continue;
+    }
+    if (!matIds.has(mat)) matIds.set(mat, matIds.size);
+    const key = matIds.get(mat) + '|' + (mesh.castShadow ? 1 : 0) + '|' + (mesh.receiveShadow ? 1 : 0);
+    if (!byParent.has(parent)) byParent.set(parent, new Map());
+    const groups = byParent.get(parent);
+    if (!groups.has(key)) groups.set(key, { mat, cast: !!mesh.castShadow, recv: !!mesh.receiveShadow, parts: [] });
+    groups.get(key).parts.push({ pos: pa, nrm: na, idx: g.index ? g.index.array : null, A: nodeAffine(mesh) });
+    if (g.dispose) g.dispose();
+  }
+  for (const [parent, groups] of byParent) {
+    for (const G of groups.values()) {
+      const r = mergeGeometryParts(G.parts);
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(r.pos, 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(r.nrm, 3));
+      if (geo.setIndex) geo.setIndex(new THREE.BufferAttribute(r.idx, 1));
+      const m = new THREE.Mesh(geo, G.mat);
+      m.castShadow = G.cast; m.receiveShadow = G.recv;
+      m.matrixAutoUpdate = false;                     // a csúcsok már a szülő terében vannak, az egységmátrix végleges
+      parent.add(m);
+      made++;
+    }
+  }
+  BLDG.stats.envBefore = STATIC_PARTS.length;
+  BLDG.stats.envAfter = made + kept;
+  STATIC_PARTS.length = 0;
+}
+
+// Diagnosztikai összesítő: aktív (látható) meshek, háromszögek és a castShadow === true meshek száma, bontva
+// statikus környezetre (a baseline-ban lévő jelenet-gyökerek: tér, fák, aréna, épületek) és dinamikusra (bábuk, harcosok, lövedékek, effektek).
+// A "renderer" mezők a valódi renderer.info értékei (az utolsó képkockáról).
+let STATIC_BASELINE = null;
+function markStaticBaseline() { STATIC_BASELINE = new Set(scene.children); }
+function sceneStats() {
+  const mk = () => ({ meshes: 0, activeMeshes: 0, triangles: 0, activeTriangles: 0, castShadow: 0, activeCastShadow: 0 });
+  const out = { static: mk(), dynamic: mk() };
+  const tris = o => {
+    const g = o.geometry;
+    if (!g) return 0;
+    if (g.index && g.index.count !== undefined) return g.index.count / 3;
+    if (g.index && g.index.array) return g.index.array.length / 3;
+    const p = g.attributes && g.attributes.position;
+    return p ? (p.count !== undefined ? p.count : p.array ? p.array.length / 3 : 0) / 3 : 0;
+  };
+  const walk = (o, bucket, vis) => {
+    const v = vis && o.visible !== false;
+    if (o.geometry && o.isSprite !== true) {
+      const t = tris(o);
+      bucket.meshes++; bucket.triangles += t;
+      if (o.castShadow === true) bucket.castShadow++;
+      if (v) { bucket.activeMeshes++; bucket.activeTriangles += t; if (o.castShadow === true) bucket.activeCastShadow++; }
+    }
+    for (const c of o.children || []) walk(c, bucket, v);
+  };
+  out.roots = [];                                   // jelenet-gyökerenkénti bontás (csak a vető vagy látható elemet tartalmazók)
+  for (const c of scene.children) {
+    const isStatic = !!(STATIC_BASELINE && STATIC_BASELINE.has(c)), bucket = isStatic ? out.static : out.dynamic, before = { m: bucket.activeMeshes, c: bucket.activeCastShadow };
+    walk(c, bucket, true);
+    const m = bucket.activeMeshes - before.m, cs = bucket.activeCastShadow - before.c;
+    if (m || cs) out.roots.push({ name: c.name || (c.geometry ? 'mesh' : 'group'), bucket: isStatic ? 'static' : 'dynamic', children: (c.children || []).length, activeMeshes: m, activeCastShadow: cs });
+  }
+  out.static.triangles = Math.round(out.static.triangles); out.static.activeTriangles = Math.round(out.static.activeTriangles);
+  out.dynamic.triangles = Math.round(out.dynamic.triangles); out.dynamic.activeTriangles = Math.round(out.dynamic.activeTriangles);
+  out.total = {
+    meshes: out.static.meshes + out.dynamic.meshes, activeMeshes: out.static.activeMeshes + out.dynamic.activeMeshes,
+    activeTriangles: out.static.activeTriangles + out.dynamic.activeTriangles,
+    activeCastShadow: out.static.activeCastShadow + out.dynamic.activeCastShadow
+  };
+  out.env = { mergedFrom: BLDG.stats.envBefore, mergedTo: BLDG.stats.envAfter };
+  try { out.renderer = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries }; } catch (e) { out.renderer = null; }
+  return out;
+}
+try { if (typeof window !== 'undefined') window.fpsChessStats = sceneStats; } catch (e) {}
+// Élő kijelző: az oldal címéhez #stats-ot fűzve (pl. index.html#stats) a bal felső sarokban másodpercenként frissül.
+try {
+  if (typeof location !== 'undefined' && /stats/.test(location.hash || '') && typeof setInterval === 'function') {
+    const box = document.createElement('pre');
+    box.style.cssText = 'position:fixed;left:6px;top:6px;z-index:99;margin:0;padding:6px 8px;font:11px/1.35 monospace;color:#d1fae5;background:rgba(0,0,0,.6);pointer-events:none;white-space:pre';
+    document.body.appendChild(box);
+    setInterval(() => {
+      const s = sceneStats(), r = s.renderer;
+      box.textContent = 'draw calls: ' + (r ? r.calls : '?') + '   háromszög: ' + (r ? r.triangles : '?') +
+        '\nmesh (aktív): ' + s.total.activeMeshes + '   castShadow: ' + s.total.activeCastShadow +
+        '\n  statikus: ' + s.static.activeMeshes + ' mesh / ' + s.static.activeCastShadow + ' vető' +
+        '\n  dinamikus: ' + s.dynamic.activeMeshes + ' mesh / ' + s.dynamic.activeCastShadow + ' vető';
+    }, 1000);
+  }
+} catch (e) {}
+
 // ---------- statikus épületek: befagyasztott mátrixok és árnyékfogadás-kapcsoló ----------
 // A távoli épületek soha nem mozognak: a helyi mátrix egyszer kiszámolódik, utána a három.js nem számolja újra képkockánként.
 // A gyökér (root) mátrixa marad automatikus, mert a helyszín-váltás mozgatja; a gyerekek világmátrixa a gyökér mozgatásakor így is frissül.
@@ -250,3 +386,4 @@ function clampCameraToBuildings(cam, target) {
 
 buildBackgroundBuildings();
 setBuildingMode('parliament');
+flushStaticParts();
