@@ -131,7 +131,7 @@
     #banner { position: fixed; top: 22%; left: 50%; transform: translateX(-50%); z-index: 20; text-align: center; pointer-events: none;
       width: min(760px, 94vw); }
     #banner .t { font-size: clamp(26px, 5vw, 46px); font-weight: 900; letter-spacing: 1px; text-shadow: 0 4px 24px rgba(0,0,0,.8); }
-    #banner .s { font-size: clamp(14px, 2.4vw, 20px); margin-top: 8px; color: #E2E8F0; text-shadow: 0 2px 12px rgba(0,0,0,.9); }
+    #banner .s { white-space: pre-line; font-size: clamp(14px, 2.4vw, 20px); margin-top: 8px; color: #E2E8F0; text-shadow: 0 2px 12px rgba(0,0,0,.9); }
 
     /* Érintős vezérlés */
     #touch-controls { position: fixed; top: 0; left: 0; width: 100%; height: 100vh; height: 100dvh; z-index: 15; pointer-events: none; }
@@ -152,6 +152,44 @@
       #turn-label { font-size: 15px; } #last-move { font-size: 13px; } #status-msg { font-size: 12px; }
       .cap-box { top: 128px; width: calc(50% - 18px); }
       .cap-box .glyphs { font-size: 17px; }
+    }
+    /* Kompakt mobil HUD (fekvő telefon és keskeny kijelző): kevesebb takarás, nincs átfedés */
+    @media (max-width: 960px) and (max-height: 540px), (max-width: 760px) {
+      /* Sakk HUD */
+      #turn-box { padding: 4px 10px; min-width: 0; }
+      #turn-label { font-size: 14px; }
+      #last-move { font-size: 12px; margin-top: 2px; }
+      #status-msg { font-size: 11px; min-height: 0; margin-top: 1px; }
+      .cap-box.empty { display: none; }                          /* amíg nincs leütött bábu, a veszteség-doboz nem foglal helyet */
+      #legend { display: none; }
+      #chess-buttons { gap: 6px; }
+      #chess-buttons .mini-btn { padding: 6px 10px; font-size: 11px; background: rgba(15,23,42,.68); }
+      /* Párbaj HUD */
+      .fighter { width: min(210px, 31vw); top: 6px; padding: 6px 8px; }
+      #fighter-left { left: 8px; } #fighter-right { right: 8px; }
+      .fighter .face { width: 32px; height: 32px; margin-right: 8px; }
+      .fighter .face.r { margin: 0 0 0 8px; }
+      .fighter .nm { font-size: 12px; } .fighter .sub { font-size: 10px; }
+      #duel-timer { top: 6px; font-size: 18px; padding: 2px 12px; }
+      #btn-pause-duel { top: 38px; min-height: 32px; padding: 4px 12px; font-size: 12px; }   /* az időzítő alatt, a #banner (top: 30%) fölött */
+      #banner { top: 30%; }
+      #banner .t { font-size: 22px; line-height: 1.1; }
+      #banner .s { font-size: 12px; line-height: 1.25; margin-top: 3px; }
+      #duel-hint { display: none; }                              /* a kezelési tipp párbaj alatt nem takarja a pályát */
+    }
+    /* Fekvő telefon: az álló telefonra szabott (<= 760px) elrendezés itt nem jó (a veszteség-dobozok a 🔊 gombra csúsznának),
+       ezért a sakk HUD középen a keskeny állapotsáv, két oldalán a veszteség-dobozok; a promóció-választó 4 oszlopos. */
+    @media (max-width: 960px) and (max-height: 540px) {
+      #turn-box { left: 50%; right: auto; transform: translateX(-50%); width: auto; max-width: calc(100vw - 360px); top: 8px; }
+      .cap-box { top: 8px; width: 150px; padding: 6px 10px; }
+      .cap-box .glyphs { font-size: 15px; min-height: 0; }
+      #promo-screen .card { max-width: 560px; padding: 12px 16px; }
+      #promo-screen h2 { font-size: 17px; margin-bottom: 2px; }
+      #promo-screen p { margin-bottom: 8px; }
+      .promo-grid { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+      .promo-btn { min-height: 72px; padding: 6px; }
+      .promo-btn .pg { font-size: 32px; }
+      #promo-cancel { margin-top: 4px; }
     }
   </style>
 </head>
@@ -193,9 +231,9 @@
   <!-- SAKK HUD -->
   <button id="snd-btn" type="button" aria-label="Hang kikapcsolása">🔊</button>
   <div id="chess-hud" class="hidden">
-    <div class="panel cap-box" id="cap-left"><div id="cap-left-title">Elvesztett bábuid</div><div class="glyphs" id="cap-left-glyphs"></div></div>
+    <div class="panel cap-box empty" id="cap-left"><div id="cap-left-title">Elvesztett bábuid</div><div class="glyphs" id="cap-left-glyphs"></div></div>
     <div class="panel" id="turn-box"><div id="turn-label">–</div><div id="last-move">Utolsó lépés: –</div><div id="status-msg"></div></div>
-    <div class="panel cap-box" id="cap-right"><div id="cap-right-title">Ellenfél vesztesége</div><div class="glyphs" id="cap-right-glyphs"></div></div>
+    <div class="panel cap-box empty" id="cap-right"><div id="cap-right-title">Ellenfél vesztesége</div><div class="glyphs" id="cap-right-glyphs"></div></div>
     <div id="chess-buttons">
       <button class="mini-btn" id="btn-cam">⟳ Kamera</button>
       <button class="mini-btn" id="btn-newgame">☰ Új játék</button>
@@ -262,7 +300,7 @@
       <div class="set-row"><label for="set-pad">Kontroller érzékenység (jobb kar)</label><input type="range" id="set-pad" min="30" max="200" step="5"><span class="val" id="set-pad-val"></span></div>
       <div class="set-row"><label for="set-deadzone">Kontroller holtzóna</label><input type="range" id="set-deadzone" min="5" max="35" step="1"><span class="val" id="set-deadzone-val"></span></div>
       <div class="set-row two"><label for="set-autoaim">Auto-Aim (nyilak / kontroller)</label><button type="button" id="set-autoaim">BE</button></div>
-      <div class="set-row two"><label for="set-building">Háttérépület</label><select id="set-building"><option value="parliament">Országház</option><option value="school">Iskolaépület</option><option value="both">Mindkettő (kombinált)</option></select></div>
+      <div class="set-row two"><label for="set-building">Helyszín (háttér és párbaj)</label><select id="set-building"><option value="parliament">Országház</option><option value="school">Iskolaépület</option><option value="both">Mindkettő (kombinált)</option></select></div>
       <div class="set-row two"><label for="set-quality">Grafikai minőség</label><select id="set-quality"><option value="low">Alacsony</option><option value="medium">Közepes</option><option value="high">Magas</option></select></div>
       <h3>🎮 Irányítás súgó</h3>
       <div class="help-box">
@@ -2209,6 +2247,26 @@ function sceneStats() {
     activeTriangles: out.static.activeTriangles + out.dynamic.activeTriangles,
     activeCastShadow: out.static.activeCastShadow + out.dynamic.activeCastShadow
   };
+  // aktív párbaj-tér (ParliamentInterior / SchoolInterior / undergroundArena): aktív mesh- és háromszögszám, vető és fogadó meshek
+  out.venue = null;
+  try {
+    const av = typeof arenaActiveVenue === 'function' ? arenaActiveVenue() : null;
+    if (av) {
+      const b = { meshes: 0, activeMeshes: 0, activeTriangles: 0, activeCastShadow: 0, activeReceiveShadow: 0 };
+      const w = (o, vis) => {
+        const v = vis && o.visible !== false;
+        if (o.geometry && o.isSprite !== true) {
+          b.meshes++;
+          if (v) { b.activeMeshes++; b.activeTriangles += tris(o); if (o.castShadow === true) b.activeCastShadow++; if (o.receiveShadow === true) b.activeReceiveShadow++; }
+        }
+        for (const c of o.children || []) w(c, v);
+      };
+      w(av.root, true);
+      b.activeTriangles = Math.round(b.activeTriangles);
+      out.venue = Object.assign({ name: av.name }, b);
+    }
+  } catch (e) { out.venue = null; }
+  out.sunIntensity = (typeof sun !== 'undefined') ? sun.intensity : null;
   out.env = { mergedFrom: BLDG.stats.envBefore, mergedTo: BLDG.stats.envAfter };
   try { out.renderer = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries }; } catch (e) { out.renderer = null; }
   return out;
@@ -2225,7 +2283,8 @@ try {
       box.textContent = 'draw calls: ' + (r ? r.calls : '?') + '   háromszög: ' + (r ? r.triangles : '?') +
         '\nmesh (aktív): ' + s.total.activeMeshes + '   castShadow: ' + s.total.activeCastShadow +
         '\n  statikus: ' + s.static.activeMeshes + ' mesh / ' + s.static.activeCastShadow + ' vető' +
-        '\n  dinamikus: ' + s.dynamic.activeMeshes + ' mesh / ' + s.dynamic.activeCastShadow + ' vető';
+        '\n  dinamikus: ' + s.dynamic.activeMeshes + ' mesh / ' + s.dynamic.activeCastShadow + ' vető' +
+        (s.venue ? '\n  párbaj-tér (' + s.venue.name + '): ' + s.venue.activeMeshes + ' mesh / ' + s.venue.activeTriangles + ' háromszög / ' + s.venue.activeCastShadow + ' vető / ' + s.venue.activeReceiveShadow + ' fogadó  nap: ' + s.sunIntensity : '');
     }, 1000);
   }
 } catch (e) {}
@@ -2318,6 +2377,315 @@ buildBackgroundBuildings();
 setBuildingMode('parliament');
 flushStaticParts();
 
+function buildParliamentInterior(THREE, ARENA, GY, ARENA_CEIL) {
+  const { x: ax, z: az, half: h } = ARENA;
+  const H = ARENA_CEIL - GY;
+  const group = new THREE.Group();
+  group.name = 'ParliamentInterior';
+  const obstacles = [];
+
+  const matMarbleFloor = new THREE.MeshStandardMaterial({ color: 0xe2d8c0, roughness: 0.55 });
+  const matMarbleDark  = new THREE.MeshStandardMaterial({ color: 0x8f836e, roughness: 0.65 });
+  const matLimestone   = new THREE.MeshStandardMaterial({ color: 0xe7dec8, roughness: 0.78 });
+  const matLimestone2  = new THREE.MeshStandardMaterial({ color: 0xd1c3a3, roughness: 0.82 });
+  const matPlinth      = new THREE.MeshStandardMaterial({ color: 0x6b5c49, roughness: 0.85 });
+  const matGold        = new THREE.MeshStandardMaterial({ color: 0xe6be53, roughness: 0.28, metalness: 0.78 });
+  const matCarpetRed   = new THREE.MeshStandardMaterial({ color: 0x9e242b, roughness: 0.86 });
+  const matVelvet      = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.82 });
+  const matStainedWin  = new THREE.MeshStandardMaterial({ color: 0xf7d388, emissive: 0x6b4710, roughness: 0.35 });
+  const matGlass       = new THREE.MeshStandardMaterial({ color: 0xdbeafe, transparent: true, opacity: 0.38, roughness: 0.15, metalness: 0.2 });
+
+  const box = (w, ht, d, mat, x, y, z, shadow = true) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, ht, d), mat);
+    m.position.set(x, y, z);
+    m.castShadow = shadow;
+    m.receiveShadow = true;
+    group.add(m);
+    return m;
+  };
+
+  const addSolid = (dx, dz, w, d, ht, mat) => {
+    box(w, ht, d, mat, ax + dx, GY + ht / 2, az + dz, true);
+    obstacles.push({ x: ax + dx, z: az + dz, hx: w / 2, hz: d / 2, top: GY + ht });
+  };
+
+  // 1. PADLÓ, DÍSZBURKOLAT ÉS KIRÁLYI VÖRÖS SZŐNYEG
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(h * 2 + 2, h * 2 + 2), matMarbleFloor);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set(ax, GY + 0.02, az);
+  floor.receiveShadow = true;
+  group.add(floor);
+
+  // Kőintarziás keret és keresztirányú vörös szőnyegek
+  box(h * 2 - 2, 0.03, h * 2 - 2, matMarbleDark, ax, GY + 0.025, az, false);
+  box(h * 2 - 5, 0.035, h * 2 - 5, matMarbleFloor, ax, GY + 0.03, az, false);
+
+  // Fő vörös szőnyeg (észak-dél és kelet-nyugat) arany szegéllyel
+  box(4.6, 0.04, h * 2 - 1, matGold, ax, GY + 0.035, az, false);
+  box(4.1, 0.045, h * 2 - 1, matCarpetRed, ax, GY + 0.04, az, false);
+  box(h * 2 - 1, 0.04, 4.6, matGold, ax, GY + 0.035, az, false);
+  box(h * 2 - 1, 0.045, 4.1, matCarpetRed, ax, GY + 0.04, az, false);
+
+  // 2. KUPOLACSARNOK MENNYEZET ÉS ARANYOZOTT BORDÁK
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(h * 2 + 2, h * 2 + 2), matLimestone2);
+  ceil.rotation.x = Math.PI / 2;
+  ceil.position.set(ax, ARENA_CEIL, az);
+  group.add(ceil);
+
+  // Központi kupolagyűrű és 12 aranyozott borda a mennyezeten
+  const domeRing = new THREE.Mesh(new THREE.TorusGeometry(9.5, 0.45, 10, 32), matGold);
+  domeRing.rotation.x = Math.PI / 2;
+  domeRing.position.set(ax, ARENA_CEIL - 0.15, az);
+  group.add(domeRing);
+
+  for (let i = 0; i < 12; i++) {
+    const ang = (i / 12) * Math.PI * 2;
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.35, h * 1.95), matGold);
+    rib.position.set(ax, ARENA_CEIL - 0.18, az);
+    rib.rotation.y = ang;
+    group.add(rib);
+  }
+
+  // 3. KÜLSŐ HATÁROLÓ FALAK + NEOGÓTIKUS ÁRKÁDOK ÉS FESTETT ÜVEGABLAKOK
+  const wallBox = (cx, cz, w, d) => {
+    box(w, H, d, matLimestone, cx, GY + H / 2, cz, true);
+    obstacles.push({ x: cx, z: cz, hx: w / 2, hz: d / 2, top: ARENA_CEIL });
+  };
+  wallBox(ax, az - h - 1, h * 2 + 4, 2);
+  wallBox(ax, az + h + 1, h * 2 + 4, 2);
+  wallBox(ax - h - 1, az, 2, h * 2 + 4);
+  wallBox(ax + h + 1, az, 2, h * 2 + 4);
+
+  // Sötét márvány lábazat és arany párkány körben
+  box(h * 2, 1.3, 0.3, matPlinth, ax, GY + 0.65, az - h + 0.15, false);
+  box(h * 2, 1.3, 0.3, matPlinth, ax, GY + 0.65, az + h - 0.15, false);
+  box(0.3, 1.3, h * 2, matPlinth, ax - h + 0.15, GY + 0.65, az, false);
+  box(0.3, 1.3, h * 2, matPlinth, ax + h - 0.15, GY + 0.65, az, false);
+
+  box(h * 2, 0.25, 0.4, matGold, ax, GY + 1.38, az - h + 0.2, false);
+  box(h * 2, 0.25, 0.4, matGold, ax, GY + 1.38, az + h - 0.2, false);
+  box(0.4, 0.25, h * 2, matGold, ax - h + 0.2, GY + 1.38, az, false);
+  box(0.4, 0.25, h * 2, matGold, ax + h - 0.2, GY + 1.38, az, false);
+
+  // Neogótikus faloszlopok és meleg fényű csúcsíves ablakok a 4 falon
+  [-10, -5, 5, 10].forEach((off) => {
+    // Északi és déli fal ablakai
+    [-h + 0.18, h - 0.18].forEach((wz) => {
+      box(1.9, 4.4, 0.16, matStainedWin, ax + off, GY + 4.4, az + wz, false);
+      box(2.2, 0.22, 0.24, matGold, ax + off, GY + 6.7, az + wz, false);
+    });
+    // Keleti és nyugati fal ablakai
+    [-h + 0.18, h - 0.18].forEach((wx) => {
+      box(0.16, 4.4, 1.9, matStainedWin, ax + wx, GY + 4.4, az + off, false);
+      box(0.24, 0.22, 2.2, matGold, ax + wx, GY + 6.7, az + off, false);
+    });
+  });
+
+  // 4. KÖZPONTI SZENT KORONA VITRIN (FEDEZÉK A CSARNOK KÖZEPÉN)
+  // Nyolcszögletű márvány- és vörös bársony posztamens
+  const podium = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.6, 0.45, 8), matPlinth);
+  podium.position.set(ax, GY + 0.225, az);
+  podium.receiveShadow = true;
+  group.add(podium);
+
+  const velvetPad = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.25, 0.65, 8), matVelvet);
+  velvetPad.position.set(ax, GY + 0.75, az);
+  group.add(velvetPad);
+
+  // Üvegvitrin + arany keret
+  box(1.6, 1.15, 1.6, matGlass, ax, GY + 1.65, az, false);
+  [[-0.78, -0.78], [0.78, -0.78], [-0.78, 0.78], [0.78, 0.78]].forEach(([gx, gz]) => {
+    box(0.1, 1.2, 0.1, matGold, ax + gx, GY + 1.65, az + gz, false);
+  });
+  box(1.72, 0.12, 1.72, matGold, ax, GY + 2.26, az, false);
+
+  // A Szent Korona stilizált 3D modellje a vitrinben
+  const crownBase = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.4, 0.22, 16), matGold);
+  crownBase.position.set(ax, GY + 1.32, az);
+  group.add(crownBase);
+  const crownDome = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), matGold);
+  crownDome.position.set(ax, GY + 1.42, az);
+  group.add(crownDome);
+  const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.26, 0.05), matGold);
+  crossV.position.set(ax, GY + 1.88, az);
+  crossV.rotation.z = 0.22; // jellegzetes ferde kereszt
+  group.add(crossV);
+  const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.05, 0.05), matGold);
+  crossH.position.set(ax - 0.02, GY + 1.92, az);
+  crossH.rotation.z = 0.22;
+  group.add(crossH);
+
+  // Középső vitrin ütköző-doboza (tiszta rálátást hagyva a (0, ±12) kezdőpontokról oldalra)
+  obstacles.push({ x: ax, z: az, hx: 1.3, hz: 1.3, top: GY + 2.3 });
+
+  // 5. 4 DÍSZES GÓTIKUS TÁMPILLÉR (TAKTIKAI FEDEZÉK)
+  [[-7.0, -5.2], [7.0, -5.2], [-7.0, 5.2], [7.0, 5.2]].forEach(([px, pz]) => {
+    addSolid(px, pz, 1.7, 1.7, H, matLimestone);
+    box(2.05, 1.1, 2.05, matPlinth, ax + px, GY + 0.55, az + pz, false);
+    box(2.1, 0.28, 2.1, matGold, ax + px, GY + 1.18, az + pz, false);
+    box(2.1, 0.35, 2.1, matGold, ax + px, ARENA_CEIL - 0.4, az + pz, false);
+  });
+
+  // 6. OLDALSÓ DÍSZPADOK / KORLÁTOK (ALACSONY FEDEZÉK)
+  addSolid(-11.5, 0, 1.3, 4.8, 1.15, matLimestone2);
+  box(1.1, 0.14, 4.5, matVelvet, ax - 11.5, GY + 1.2, az, false);
+  addSolid(11.5, 0, 1.3, 4.8, 1.15, matLimestone2);
+  box(1.1, 0.14, 4.5, matVelvet, ax + 11.5, GY + 1.2, az, false);
+
+  return {
+    name: 'Országház – Kupolacsarnok',
+    group,
+    obstacles,
+    floorY: () => GY
+  };
+}
+
+function buildSchoolInterior(THREE, ARENA, GY, ARENA_CEIL) {
+  const { x: ax, z: az, half: h } = ARENA;
+  const H = ARENA_CEIL - GY;
+  const group = new THREE.Group();
+  group.name = 'SchoolInterior';
+  const obstacles = [];
+
+  // Magyar iskolaépülethez illeszkedő belső anyagok:
+  // krémszínű falak, olajzöld lábazat, okker párkány, fehér osztott ablakok, sötét fa tantermi ajtók, terrazzo + parketta padló
+  const matTerrazzo  = new THREE.MeshStandardMaterial({ color: 0xc9c5b9, roughness: 0.72 });
+  const matParquet   = new THREE.MeshStandardMaterial({ color: 0xc48952, roughness: 0.62 });
+  const matWallCream = new THREE.MeshStandardMaterial({ color: 0xe8d5a3, roughness: 0.82 });
+  const matPilaster  = new THREE.MeshStandardMaterial({ color: 0xf0e1b8, roughness: 0.80 });
+  const matDadoOlive = new THREE.MeshStandardMaterial({ color: 0x6e7348, roughness: 0.78 });
+  const matOchreTrim = new THREE.MeshStandardMaterial({ color: 0xd99b4e, roughness: 0.75 });
+  const matWoodDoor  = new THREE.MeshStandardMaterial({ color: 0x4b2e1b, roughness: 0.65 });
+  const matWinFrame  = new THREE.MeshStandardMaterial({ color: 0xf4f6f8, roughness: 0.45 });
+  const matWinDay    = new THREE.MeshStandardMaterial({ color: 0xdbeafe, emissive: 0x3b5978, roughness: 0.25 });
+  const matCeiling   = new THREE.MeshStandardMaterial({ color: 0xf3efe4, roughness: 0.9 });
+  const matLampGlow  = new THREE.MeshBasicMaterial({ color: 0xfffbeb });
+  const matLocker    = new THREE.MeshStandardMaterial({ color: 0x4b6b88, roughness: 0.55, metalness: 0.25 });
+  const matLeather   = new THREE.MeshStandardMaterial({ color: 0x7c3f1d, roughness: 0.7 });
+  const matBoard     = new THREE.MeshStandardMaterial({ color: 0x264e36, roughness: 0.75 });
+
+  const box = (w, ht, d, mat, x, y, z, shadow = true) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, ht, d), mat);
+    m.position.set(x, y, z);
+    m.castShadow = shadow;
+    m.receiveShadow = true;
+    group.add(m);
+    return m;
+  };
+
+  const addSolid = (dx, dz, w, d, ht, mat) => {
+    box(w, ht, d, mat, ax + dx, GY + ht / 2, az + dz, true);
+    obstacles.push({ x: ax + dx, z: az + dz, hx: w / 2, hz: d / 2, top: GY + ht });
+  };
+
+  // 1. AULA TERRAZZO PADLÓ + TORNATERMI PARKETTA SÁV
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(h * 2 + 2, h * 2 + 2), matTerrazzo);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set(ax, GY + 0.02, az);
+  floor.receiveShadow = true;
+  group.add(floor);
+
+  // Meleg parketta burkolat az aula középső-nyugati zónájában + pályavonal
+  box(13.5, 0.03, 21.0, matParquet, ax - 5.5, GY + 0.025, az, false);
+  box(13.7, 0.035, 0.16, matWinFrame, ax - 5.5, GY + 0.03, az, false);
+
+  // 2. MENNYEZET, GERENDÁK ÉS ISKOLAI FÉNYCSÖVES LÁMPATESTEK
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(h * 2 + 2, h * 2 + 2), matCeiling);
+  ceil.rotation.x = Math.PI / 2;
+  ceil.position.set(ax, ARENA_CEIL, az);
+  group.add(ceil);
+
+  [-8, 0, 8].forEach((bx) => {
+    box(0.55, 0.45, h * 2, matPilaster, ax + bx, ARENA_CEIL - 0.22, az, false);
+  });
+  [-8, 0, 8].forEach((lx) => {
+    [-7, 7].forEach((lz) => {
+      box(0.45, 0.12, 3.6, matLampGlow, ax + lx, ARENA_CEIL - 0.46, az + lz, false);
+    });
+  });
+
+  // 3. KÜLSŐ FALAK + OLAJZÖLD LÁBAZAT + OKKER PÁRKÁNY
+  const wallBox = (cx, cz, w, d) => {
+    box(w, H, d, matWallCream, cx, GY + H / 2, cz, true);
+    obstacles.push({ x: cx, z: cz, hx: w / 2, hz: d / 2, top: ARENA_CEIL });
+  };
+  wallBox(ax, az - h - 1, h * 2 + 4, 2);
+  wallBox(ax, az + h + 1, h * 2 + 4, 2);
+  wallBox(ax - h - 1, az, 2, h * 2 + 4);
+  wallBox(ax + h + 1, az, 2, h * 2 + 4);
+
+  // Jellegzetes olajzöld olajlábazat (1.55 m) és okker díszcsík minden falon
+  box(h * 2, 1.55, 0.16, matDadoOlive, ax, GY + 0.775, az - h + 0.08, false);
+  box(h * 2, 1.55, 0.16, matDadoOlive, ax, GY + 0.775, az + h - 0.08, false);
+  box(0.16, 1.55, h * 2, matDadoOlive, ax - h + 0.08, GY + 0.775, az, false);
+  box(0.16, 1.55, h * 2, matDadoOlive, ax + h - 0.08, GY + 0.775, az, false);
+
+  box(h * 2, 0.14, 0.22, matOchreTrim, ax, GY + 1.6, az - h + 0.11, false);
+  box(h * 2, 0.14, 0.22, matOchreTrim, ax, GY + 1.6, az + h - 0.11, false);
+  box(0.22, 0.14, h * 2, matOchreTrim, ax - h + 0.11, GY + 1.6, az, false);
+  box(0.22, 0.14, h * 2, matOchreTrim, ax + h - 0.11, GY + 1.6, az, false);
+
+  // 4. NAGY OSZTOTT ISKOLAI ABLAKOK ÉS SÖTÉT FA TANTERMI AJTÓK
+  const addSchoolWindowWall = (wx, wz, rotY) => {
+    const wg = new THREE.Group();
+    wg.position.set(wx, GY + 4.1, wz);
+    wg.rotation.y = rotY;
+    box(2.1, 3.6, 0.14, matOchreTrim, 0, 0, 0, false);
+    box(1.85, 3.35, 0.18, matWinFrame, 0, 0, 0.02, false);
+    box(1.65, 3.15, 0.2, matWinDay, 0, 0, 0.03, false);
+    box(0.08, 3.15, 0.22, matWinFrame, 0, 0, 0.04, false);
+    box(1.65, 0.08, 0.22, matWinFrame, 0, 0.45, 0.04, false);
+    group.add(wg);
+  };
+  [-9.5, -3.5, 3.5, 9.5].forEach((off) => {
+    addSchoolWindowWall(ax + off, az - h + 0.1, 0);
+    addSchoolWindowWall(ax - h + 0.1, az + off, Math.PI / 2);
+  });
+
+  // Tantermi dupla faajtók a keleti és déli falon + zöld iskolai tábla
+  [-8.0, 8.0].forEach((dz) => {
+    box(0.22, 2.75, 1.85, matOchreTrim, ax + h - 0.11, GY + 1.38, az + dz, false);
+    box(0.26, 2.6, 1.65, matWoodDoor, ax + h - 0.13, GY + 1.3, az + dz, false);
+    box(0.28, 0.55, 1.5, matWinDay, ax + h - 0.14, GY + 3.05, az + dz, false);
+  });
+  // Zöld krétatábla a déli falon
+  box(4.2, 1.45, 0.16, matOchreTrim, ax - 7.5, GY + 2.45, az + h - 0.1, false);
+  box(3.95, 1.25, 0.2, matBoard, ax - 7.5, GY + 2.45, az + h - 0.12, false);
+
+  // 5. AULA TARTÓOSZLOPOK (TISZTA RÁLÁTÁS A (0, ±12) KEZDŐPONTOKRÓL)
+  [[-6.4, -4.6], [6.4, -4.6], [-6.4, 4.6], [6.4, 4.6]].forEach(([px, pz]) => {
+    addSolid(px, pz, 1.35, 1.35, H, matPilaster);
+    box(1.48, 1.55, 1.48, matDadoOlive, ax + px, GY + 0.775, az + pz, false);
+    box(1.54, 0.14, 1.54, matOchreTrim, ax + px, GY + 1.6, az + pz, false);
+  });
+
+  // 6. ISKOLAI BÚTORZAT ÉS FEDEZÉKEK (AULA PULT, SVÉDSZEKRÉNY, ÖLTÖZŐSZEKRÉNYEK, PADOK)
+  // Középső aula információs / serleg-vitrin pult (alacsony fedezék)
+  addSolid(0, 0, 2.8, 1.5, 1.15, matWoodDoor);
+  box(2.9, 0.12, 1.6, matOchreTrim, ax, GY + 1.18, az, false);
+
+  // Nyugati oldalon: tornatermi svédszekrény (bőr tetejű, ugrálható fedezék)
+  addSolid(-11.4, 0, 1.4, 3.2, 1.25, matParquet);
+  box(1.46, 0.28, 3.26, matLeather, ax - 11.4, GY + 1.32, az, true);
+  obstacles[obstacles.length - 1].top = GY + 1.46;
+
+  // Keleti oldalon: fém diák-öltözőszekrény sor (magas fedezék)
+  addSolid(11.6, 0, 1.2, 4.4, 2.15, matLocker);
+
+  // Folyosói fa padok a két oldalán (nem állják el a (0, ±12) kezdőpontot!)
+  [[-4.2, 7.8], [4.2, 7.8], [-4.2, -7.8], [4.2, -7.8]].forEach(([bx, bz]) => {
+    addSolid(bx, bz, 2.4, 0.85, 0.85, matWoodDoor);
+    box(2.45, 0.1, 0.9, matParquet, ax + bx, GY + 0.88, az + bz, false);
+  });
+
+  return {
+    name: 'Iskolaépület – Aula és folyosó',
+    group,
+    obstacles,
+    floorY: () => GY
+  };
+}
+
 // ===== FÖLD ALATTI PÁRBAJ-ARÉNA (underground-arena.js) =====
 // Alaphelyzetben láthatatlan (visible = false): a láthatatlan csoport sem a renderelőbe, sem a fénykezelésbe nem kerül,
 // és a párbaj-ütközések, lövedékek és a párbaj-frissítés csak DUEL módban futnak. A három függvény:
@@ -2326,11 +2694,29 @@ flushStaticParts();
 //   spawnLaneClear(idx)     – igaz, ha a két spawn-pont előtti sáv az adott elrendezésben szabad
 let arenaVisible = false;
 // Padló: y = GY (-11), mennyezet: y = -2 (a tartógerendák alja). Sakk módban láthatatlan.
+// INTERIOR_CAST_SHADOW: false esetén a zárt aréna statikus meshei nem vetnek árnyékot (a shadow pass kihagyja őket). A mennyezet és a felszín alatti
+// "tető" elzárja a nap (sun) fényét, a belső PointLight-ok pedig nem vetnek árnyékot, ezért az árnyéktérkép-renderelés itt felesleges.
+// A dinamikus harcosok (buildFighterMesh) és a "roof" mesh (scene-ben) castShadow = true marad. true: a belső statikus elemek újra vetnek.
+const INTERIOR_CAST_SHADOW = false;
+// INTERIOR_RECEIVE_SHADOW: false esetén a zárt aréna statikus meshei nem mintavételezik az árnyéktérképet (párbaj alatt a nap intenzitása 0,
+// nincs árnyékot vető fény, ami a belső tereket érné). A roof (scene) és a dinamikus meshek nem érintettek. true: visszaáll az eredeti mintavétel.
+const INTERIOR_RECEIVE_SHADOW = false;
+function applyInteriorShadowRule(root) {
+  if (!root || !root.traverse) return;
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    if (!INTERIOR_CAST_SHADOW) o.castShadow = false;
+    if (!INTERIOR_RECEIVE_SHADOW) o.receiveShadow = false;
+  });
+}
 const arenaObstacles = [];                  // a teljes ütközési lista (falak + aktuális elrendezés)
 const arenaWallObs = [], arenaLayoutObs = [];
 const undergroundArena = new THREE.Group();
 undergroundArena.visible = false;
+undergroundArena.name = 'undergroundArena';
 scene.add(undergroundArena);
+const arenaShell = new THREE.Group();        // a föld alatti csarnok saját padlója, mennyezete, gerendái és falai (belső térnél rejtett)
+undergroundArena.add(arenaShell);
 const arenaLayoutGroup = new THREE.Group();
 undergroundArena.add(arenaLayoutGroup);
 // 4 fedezék-elrendezés: [dx, dz, szél, mély, magasság] a közép-ponttól; ramps = csak látványos lejtők
@@ -2346,23 +2732,23 @@ const ARENA_LAYOUTS = [
   const floorM = stdMat(0x8e8a7c, { roughness: 0.9 }), ceilM = stdMat(0x4b4a46, { roughness: 0.95 });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(h * 2 + 2, h * 2 + 2), floorM);
   floor.rotation.x = -Math.PI / 2; floor.position.set(ax, GY + 0.03, az); floor.receiveShadow = true;
-  undergroundArena.add(floor);
+  arenaShell.add(floor);
   const ceil = new THREE.Mesh(new THREE.PlaneGeometry(h * 2 + 2, h * 2 + 2), ceilM);
   ceil.rotation.x = Math.PI / 2; ceil.position.set(ax, CEIL, az);
-  undergroundArena.add(ceil);
+  arenaShell.add(ceil);
   const ring = new THREE.Mesh(new THREE.RingGeometry(5.6, 6.1, 40), new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide }));
   ring.rotation.x = -Math.PI / 2; ring.position.set(ax, GY + 0.05, az);
-  undergroundArena.add(ring);
+  arenaShell.add(ring);
   // tartógerendák a sakktábla alatt (két réteg, keresztben)
   const beamM = stdMat(0x3f3d38, { roughness: 0.7, metalness: 0.4 });
   for (let i = -2; i <= 2; i++) {
-    addBox(h * 2, 0.9, 0.9, ax, CEIL - 0.45, az + i * 6, beamM, undergroundArena, true);
-    addBox(0.9, 0.9, h * 2, ax + i * 6, CEIL - 1.35, az, beamM, undergroundArena, true);
+    addBox(h * 2, 0.9, 0.9, ax, CEIL - 0.45, az + i * 6, beamM, arenaShell, true);
+    addBox(0.9, 0.9, h * 2, ax + i * 6, CEIL - 1.35, az, beamM, arenaShell, true);
   }
   // határoló falak: teljes magasságúak, a mennyezetig érnek
   const wm = stdMat(0x6b6558, { roughness: 0.8 });
   const wallBox = (cx, cz, w, d) => {
-    addBox(w, H, d, cx, GY + H / 2, cz, wm, undergroundArena, true);
+    addBox(w, H, d, cx, GY + H / 2, cz, wm, arenaShell, true);
     arenaWallObs.push({ x: cx, z: cz, hx: w / 2, hz: d / 2, top: CEIL });
   };
   wallBox(ax, az - h - 1, h * 2 + 4, 2); wallBox(ax, az + h + 1, h * 2 + 4, 2);
@@ -2392,6 +2778,7 @@ const ARENA_LAYOUTS = [
   const roof = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshBasicMaterial({ color: 0x000000 }));
   roof.rotation.x = -Math.PI / 2; roof.position.y = -0.3; roof.castShadow = true;
   scene.add(roof);
+  applyInteriorShadowRule(undergroundArena);            // csak a statikus elemek; a roof a scene-ben van, castShadow = true marad
   arenaObstacles.length = 0;
   arenaWallObs.forEach(o => arenaObstacles.push(o));
 })();
@@ -2410,6 +2797,7 @@ function applyArenaLayout(idx) {
     const r = addBox(w, 0.3, d * 1.1, ax + dx, GY + ht * 0.45, az + dz, mat, arenaLayoutGroup, true);
     r.rotation.x = -0.35;
   });
+  applyInteriorShadowRule(arenaLayoutGroup);
   arenaObstacles.length = 0;
   arenaWallObs.forEach(o => arenaObstacles.push(o));
   arenaLayoutObs.forEach(o => arenaObstacles.push(o));
@@ -2438,16 +2826,124 @@ function pickArenaLayout() {
   lastArenaLayout = k;
   return k;
 }
+// ----- Belső terek (parliament-interior-3d.js, school-interior-3d.js): egyszer épülnek, alapból rejtve -----
+// A párbaj helyszíne a SETTINGS.bgBuilding szerint változik: 'parliament' = Kupolacsarnok, 'school' = Iskola Aulája,
+// 'both' = párbajonként felváltva a kettő. Ha egy belső tér nem tölt be, a föld alatti aréna a visszaesés.
+// A közös elemek (sarokoszlopok logókkal, pontfények) minden helyszínen megmaradnak; a belső tér saját padlót, falat és mennyezetet hoz.
+const ARENA_INTERIORS = {};
+// Közös összevonó a belső terek statikus geometriájához: a group (akár többszintű) meshei (anyag, castShadow, receiveShadow)
+// kulcs szerint egy-egy összevont BufferGeometry-meshbe kerülnek (pozíció, forgatás, skálázás, indexelt és nem indexelt geometria is).
+// A csúcsok a group terébe kerülnek, ezért az összevont mesh mátrixa egységmátrix: egyszer updateMatrix(), majd matrixAutoUpdate = false.
+// Ami nem vonható össze (textúrás/tömb-anyag, geometria-tömb nélkül, rejtett node, nem mesh), a helyén marad, de a mátrixa befagy.
+// Az obstacles listát nem érinti. Visszaadja: { before, after } meshszám.
+function mergeStaticInterior(THREE, root) {
+  if (typeof mergeGeometryParts !== 'function' || typeof nodeAffine !== 'function' || typeof compose !== 'function') return null;
+  const ID = { L: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] };
+  const matIds = new Map(), buckets = new Map(), used = [];
+  let before = 0;
+  (function walk(o, A) {
+    for (const c of o.children.slice()) {
+      if (c.visible === false) continue;
+      const Ac = compose(A, nodeAffine(c));
+      if (c.children && c.children.length) walk(c, Ac);
+      if (!c.isMesh) continue;
+      before++;
+      const g = c.geometry, mat = c.material;
+      const pa = g && g.attributes && g.attributes.position && g.attributes.position.array;
+      const na = g && g.attributes && g.attributes.normal && g.attributes.normal.array;
+      if (!pa || !na || !mat || Array.isArray(mat) || mat.map || mat.alphaMap) continue;
+      if (!matIds.has(mat)) matIds.set(mat, matIds.size);
+      const key = matIds.get(mat) + '|' + (c.castShadow ? 1 : 0) + '|' + (c.receiveShadow ? 1 : 0);
+      if (!buckets.has(key)) buckets.set(key, { mat, cast: !!c.castShadow, recv: !!c.receiveShadow, parts: [] });
+      buckets.get(key).parts.push({ pos: pa, nrm: na, idx: g.index ? g.index.array : null, A: Ac });
+      used.push(c);
+    }
+  })(root, ID);
+  if (!used.length) return { before, after: before };
+  used.forEach(m => { if (m.parent) m.parent.remove(m); if (m.geometry && m.geometry.dispose) m.geometry.dispose(); });
+  // az így üressé vált közbenső csoportok eltávolítása
+  (function prune(o) {
+    for (const c of o.children.slice()) {
+      if (c.isMesh || c.isSprite || c.isLight) continue;
+      if (c.children && c.children.length) prune(c);
+      if (c.children && !c.children.length && c.parent) c.parent.remove(c);
+    }
+  })(root);
+  let made = 0;
+  for (const B of buckets.values()) {
+    const r = mergeGeometryParts(B.parts);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(r.pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(r.nrm, 3));
+    geo.setIndex(new THREE.BufferAttribute(r.idx, 1));
+    const m = new THREE.Mesh(geo, B.mat);
+    m.castShadow = B.cast; m.receiveShadow = B.recv;
+    m.updateMatrix(); m.matrixAutoUpdate = false;       // a csúcsok már a group terében vannak: az egységmátrix végleges
+    m.userData.mergedStatic = true;
+    root.add(m);
+    made++;
+  }
+  let rest = 0;
+  root.traverse(o => { if (o === root) return; if (!o.userData.mergedStatic) { if (o.updateMatrix) o.updateMatrix(); o.matrixAutoUpdate = false; } if (o.isMesh) rest++; });
+  return { before, after: rest };
+}
+function registerArenaInterior(key, builder) {
+  if (typeof builder !== 'function') return;
+  try {
+    const r = builder(THREE, ARENA, GY, ARENA_CEIL);
+    if (!r || !r.group || !Array.isArray(r.obstacles)) return;
+    applyInteriorShadowRule(r.group);                    // előbb a castShadow kikapcsolása, így az összevonás kevesebb (árnyék-kulcs szerinti) meshet hagy
+    r.merged = mergeStaticInterior(THREE, r.group);      // ~100+ külön mesh helyett anyagonként egy
+    r.group.name = key === 'parliament' ? 'ParliamentInterior' : key === 'school' ? 'SchoolInterior' : key;
+    r.group.visible = false;
+    undergroundArena.add(r.group);
+    ARENA_INTERIORS[key] = r;
+  } catch (e) { console.warn('Belső tér nem épült fel: ' + key, e); }
+}
+registerArenaInterior('parliament', typeof buildParliamentInterior === 'function' ? buildParliamentInterior : null);
+registerArenaInterior('school', typeof buildSchoolInterior === 'function' ? buildSchoolInterior : null);
+let arenaVenue = 'underground', arenaBothTurn = 0;
+function pickArenaVenue() {
+  const mode = (typeof SETTINGS !== 'undefined' && SETTINGS.bgBuilding) || 'parliament';
+  if (mode === 'both') {
+    const keys = ['parliament', 'school'].filter(k => ARENA_INTERIORS[k]);
+    if (!keys.length) return 'underground';
+    return keys[arenaBothTurn++ % keys.length];
+  }
+  return ARENA_INTERIORS[mode] ? mode : 'underground';
+}
+function setArenaVenue(v) {
+  arenaVenue = v;
+  const inner = v !== 'underground' && !!ARENA_INTERIORS[v];
+  if (!inner) arenaVenue = 'underground';
+  arenaShell.visible = !inner;
+  arenaLayoutGroup.visible = !inner;
+  Object.keys(ARENA_INTERIORS).forEach(k => { ARENA_INTERIORS[k].group.visible = inner && k === v; });
+  arenaObstacles.length = 0;
+  (inner ? ARENA_INTERIORS[v].obstacles : arenaWallObs).forEach(o => arenaObstacles.push(o));
+}
+function arenaVenueName() {
+  return arenaVenue !== 'underground' && ARENA_INTERIORS[arenaVenue] ? ARENA_INTERIORS[arenaVenue].name : ARENA_LAYOUTS[Math.max(lastArenaLayout, 0)].name;
+}
 function showUndergroundArena() {
   arenaVisible = true;
   undergroundArena.visible = true;
-  const k = pickArenaLayout();
-  applyArenaLayout(k);
+  setArenaVenue(pickArenaVenue());
+  let k;
+  if (arenaVenue === 'underground') { k = pickArenaLayout(); applyArenaLayout(k); }   // a fedezék-elrendezés csak a föld alatti csarnoknál választódik
+  else k = Math.max(lastArenaLayout, 0);
   return k;
 }
 function hideUndergroundArena() {
   arenaVisible = false;
   undergroundArena.visible = false;
+  if (typeof sun !== 'undefined') sun.intensity = 1.0;   // biztonsági visszaállítás minden kilépési úton (endDuel, főmenü, új játék, megszakítás)
+}
+// Diagnosztika: az éppen látható párbaj-tér (ParliamentInterior / SchoolInterior / undergroundArena) és a gyökere; null, ha nincs aktív aréna.
+function arenaActiveVenue() {
+  if (!undergroundArena.visible) return null;
+  if (arenaVenue !== 'underground' && ARENA_INTERIORS[arenaVenue]) return { name: ARENA_INTERIORS[arenaVenue].group.name, root: ARENA_INTERIORS[arenaVenue].group };
+  return { name: 'undergroundArena', root: undergroundArena };
 }
 
 // A eddig felépített jelenet-gyökerek statikus környezetnek számítanak a diagnosztikában (a bábuk és harcosok ezután jönnek létre).
@@ -2959,6 +3455,9 @@ markStaticBaseline();
         ui('cap-left-glyphs').style.color = TEAMS[me].css;
         ui('cap-right-glyphs').textContent = fmt(op);
         ui('cap-right-glyphs').style.color = TEAMS[op].css;
+        // üres veszteség-doboz: a kompakt mobil HUD elrejti (CSS: .cap-box.empty), hogy ne foglaljon helyet
+        ui('cap-left').classList.toggle('empty', !game.captured[me].length);
+        ui('cap-right').classList.toggle('empty', !game.captured[op].length);
       }
 
       function updateStatus(msg) {
@@ -3177,10 +3676,11 @@ markStaticBaseline();
       const touchMove = { x: 0, z: 0 };
       let locked = false;
       // Lövés-források: egér (bal gomb), 🔥 gomb, billentyű (F / Enter / OK), kontroller. A vászon érintése NEM lő, csak céloz.
-      const fireSrc = { mouse: false, key: false, pad: false };   // az érintés nem tartós forrás: a koppintás egy lövés (pointerEnd)
-      const touchIds = new Map();      // pointerId -> {x, y, t0, moved}: a vásznon lévő ujjak (húzás = célzás, rövid koppintás = lövés)
-      const syncFire = () => { duel.fire = fireSrc.mouse || fireSrc.key || fireSrc.pad; };
-      const clearFire = () => { fireSrc.mouse = false; fireSrc.key = false; fireSrc.pad = false; touchIds.clear(); duel.fire = false; };
+      const fireSrc = { mouse: false, touch: false, key: false, pad: false };   // touch: a kamerazónán 140 ms-nál tovább tartott ujj = folyamatos tűz
+      const touchIds = new Map();      // pointerId -> {x, y, t0, moved, timer, holding}: a vásznon lévő ujjak (húzás = célzás, rövid koppintás = lövés, 140 ms után tartás = sorozat)
+      const TOUCH_HOLD_MS = 140, TOUCH_TAP_PX = 14;
+      const syncFire = () => { duel.fire = fireSrc.mouse || fireSrc.touch || fireSrc.key || fireSrc.pad; };
+      const clearFire = () => { fireSrc.mouse = false; fireSrc.touch = false; fireSrc.key = false; fireSrc.pad = false; touchIds.forEach(t => clearTimeout(t.timer)); touchIds.clear(); duel.fire = false; };
       let inputMode = 'mouse';         // 'mouse' | 'touch' | 'pad' (nyílgombok / távirányító / kontroller → Auto-Aim)
 
       // Taktikai impulzus-karabély: tok, cső + csőszájfék, kézvédő, tár, markolat, vállra támasz, irányzék, színes jelzősáv
@@ -3586,7 +4086,7 @@ markStaticBaseline();
       function startDuel(info) {
         clearPause();
         const layout = showUndergroundArena();                // a föld alatti csarnok megjelenik, spawn-tiszta elrendezéssel
-        IM.toast('📍 Terep: ' + ARENA_LAYOUTS[layout].name);
+        sun.intensity = 0;                                    // zárt tér: a napfény nem éri; a sun.visible marad true (nincs shader-újrafordítás)
         mode = 'DUEL';
         ui('chess-hud').classList.add('hidden');
         ui('duel-hud').classList.remove('hidden');
@@ -3634,7 +4134,7 @@ markStaticBaseline();
           const tc = ui('touch-controls');
           tc.classList.remove('hidden'); tc.style.display = 'block';
         }
-        setBanner('⚔ HARC!', fighterNames(info), '#FACC15');
+        setBanner('⚔ HARC!', fighterNames(info) + '\n📍 Terep: ' + arenaVenueName(), '#FACC15');   // a terep neve a banner alsó sorában (nincs toast az óra tetején)
         if (inputMode !== 'pad') lockPointer();
       }
 
@@ -3642,6 +4142,7 @@ markStaticBaseline();
         clearFire();
         resetAds();
         hideUndergroundArena();                              // sakk / főmenü: a csarnok láthatatlan
+        sun.intensity = 1.0;                                 // a felszín újra napfényes
         if (duel.bot && duel.bot.mesh) { scene.remove(duel.bot.mesh); duel.bot.mesh = null; }
         if (duel.playerMesh) { scene.remove(duel.playerMesh); duel.playerMesh = null; }
         duel.projectiles.forEach(p => scene.remove(p.mesh));
@@ -4108,7 +4609,14 @@ markStaticBaseline();
             // Gombok és a joystick-zóna érintése nem kerül ide (nem a vászon az esemény célpontja).
             if (e.target && e.target.closest && e.target.closest('button, #joystick-zone')) return;
             setInputMode('touch');
-            touchIds.set(e.pointerId, { x: e.clientX, y: e.clientY, t0: performance.now(), moved: 0 });
+            const rec = { x: e.clientX, y: e.clientY, t0: performance.now(), moved: 0, timer: 0, holding: false };
+            const pid = e.pointerId;
+            // 140 ms után, ha az ujj még a kijelzőn van (akár húzva is), folyamatos tűz indul az ujj felengedéséig
+            rec.timer = setTimeout(() => {
+              if (touchIds.get(pid) !== rec || mode !== 'DUEL' || gamePaused) return;
+              rec.holding = true; fireSrc.touch = true; syncFire();
+            }, TOUCH_HOLD_MS);
+            touchIds.set(pid, rec);
           } else if (e.button === 2) {
             setInputMode('mouse'); duel.adsMouse = true;                             // jobb gomb: célzás (ADS), nem lövés
           } else if (e.button === 0) {
@@ -4147,10 +4655,14 @@ markStaticBaseline();
       const pointerEnd = e => {
         const tt = touchIds.get(e.pointerId);
         if (tt) {
-          touchIds.delete(e.pointerId); syncFire();
-          // koppintás = egy lövés: felengedés (nem megszakítás), FIGHT fázis, nincs szünet, kis mozgás és rövid érintés
-          if (e.type === 'pointerup' && e.pointerType === 'touch' && mode === 'DUEL' && duel.phase === 'FIGHT' && !gamePaused &&
-              tt.moved < 12 && performance.now() - tt.t0 < 260) playerFire();
+          clearTimeout(tt.timer);
+          touchIds.delete(e.pointerId);
+          // a folyamatos tűz csak akkor áll le, ha már egyetlen másik ujj sem tart lövést
+          if (tt.holding) { let other = false; touchIds.forEach(o => { if (o.holding) other = true; }); fireSrc.touch = other; }
+          syncFire();
+          // rövid koppintás (< 140 ms, < 14 px, még nem indult sorozat) = egy azonnali lövés; megszakított érintés nem lő
+          if (!tt.holding && e.type === 'pointerup' && e.pointerType === 'touch' && mode === 'DUEL' && duel.phase === 'FIGHT' && !gamePaused &&
+              tt.moved < TOUCH_TAP_PX && performance.now() - tt.t0 < TOUCH_HOLD_MS) playerFire();
         }
         if (e.pointerType !== 'touch' && e.button === 0 && fireSrc.mouse) { fireSrc.mouse = false; syncFire(); }
         if (e.pointerType !== 'touch' && (e.button === 2 || e.type === 'pointercancel')) duel.adsMouse = false;
@@ -4344,7 +4856,7 @@ markStaticBaseline();
       function abortDuel() {                                    // párbaj megszakítása (Főmenü) – onEnd nélkül
         clearFire();
         resetAds();
-        undergroundArena.visible = false;
+        hideUndergroundArena();                                   // a csarnok elrejtése + a napfény visszaállítása
         if (duel.bot && duel.bot.mesh) { scene.remove(duel.bot.mesh); duel.bot.mesh = null; }
         if (duel.playerMesh) { scene.remove(duel.playerMesh); duel.playerMesh = null; }
         duel.projectiles.forEach(p => scene.remove(p.mesh));

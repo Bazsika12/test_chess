@@ -6,11 +6,29 @@
 //   spawnLaneClear(idx)     – igaz, ha a két spawn-pont előtti sáv az adott elrendezésben szabad
 let arenaVisible = false;
 // Padló: y = GY (-11), mennyezet: y = -2 (a tartógerendák alja). Sakk módban láthatatlan.
+// INTERIOR_CAST_SHADOW: false esetén a zárt aréna statikus meshei nem vetnek árnyékot (a shadow pass kihagyja őket). A mennyezet és a felszín alatti
+// "tető" elzárja a nap (sun) fényét, a belső PointLight-ok pedig nem vetnek árnyékot, ezért az árnyéktérkép-renderelés itt felesleges.
+// A dinamikus harcosok (buildFighterMesh) és a "roof" mesh (scene-ben) castShadow = true marad. true: a belső statikus elemek újra vetnek.
+const INTERIOR_CAST_SHADOW = false;
+// INTERIOR_RECEIVE_SHADOW: false esetén a zárt aréna statikus meshei nem mintavételezik az árnyéktérképet (párbaj alatt a nap intenzitása 0,
+// nincs árnyékot vető fény, ami a belső tereket érné). A roof (scene) és a dinamikus meshek nem érintettek. true: visszaáll az eredeti mintavétel.
+const INTERIOR_RECEIVE_SHADOW = false;
+function applyInteriorShadowRule(root) {
+  if (!root || !root.traverse) return;
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    if (!INTERIOR_CAST_SHADOW) o.castShadow = false;
+    if (!INTERIOR_RECEIVE_SHADOW) o.receiveShadow = false;
+  });
+}
 const arenaObstacles = [];                  // a teljes ütközési lista (falak + aktuális elrendezés)
 const arenaWallObs = [], arenaLayoutObs = [];
 const undergroundArena = new THREE.Group();
 undergroundArena.visible = false;
+undergroundArena.name = 'undergroundArena';
 scene.add(undergroundArena);
+const arenaShell = new THREE.Group();        // a föld alatti csarnok saját padlója, mennyezete, gerendái és falai (belső térnél rejtett)
+undergroundArena.add(arenaShell);
 const arenaLayoutGroup = new THREE.Group();
 undergroundArena.add(arenaLayoutGroup);
 // 4 fedezék-elrendezés: [dx, dz, szél, mély, magasság] a közép-ponttól; ramps = csak látványos lejtők
@@ -26,23 +44,23 @@ const ARENA_LAYOUTS = [
   const floorM = stdMat(0x8e8a7c, { roughness: 0.9 }), ceilM = stdMat(0x4b4a46, { roughness: 0.95 });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(h * 2 + 2, h * 2 + 2), floorM);
   floor.rotation.x = -Math.PI / 2; floor.position.set(ax, GY + 0.03, az); floor.receiveShadow = true;
-  undergroundArena.add(floor);
+  arenaShell.add(floor);
   const ceil = new THREE.Mesh(new THREE.PlaneGeometry(h * 2 + 2, h * 2 + 2), ceilM);
   ceil.rotation.x = Math.PI / 2; ceil.position.set(ax, CEIL, az);
-  undergroundArena.add(ceil);
+  arenaShell.add(ceil);
   const ring = new THREE.Mesh(new THREE.RingGeometry(5.6, 6.1, 40), new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide }));
   ring.rotation.x = -Math.PI / 2; ring.position.set(ax, GY + 0.05, az);
-  undergroundArena.add(ring);
+  arenaShell.add(ring);
   // tartógerendák a sakktábla alatt (két réteg, keresztben)
   const beamM = stdMat(0x3f3d38, { roughness: 0.7, metalness: 0.4 });
   for (let i = -2; i <= 2; i++) {
-    addBox(h * 2, 0.9, 0.9, ax, CEIL - 0.45, az + i * 6, beamM, undergroundArena, true);
-    addBox(0.9, 0.9, h * 2, ax + i * 6, CEIL - 1.35, az, beamM, undergroundArena, true);
+    addBox(h * 2, 0.9, 0.9, ax, CEIL - 0.45, az + i * 6, beamM, arenaShell, true);
+    addBox(0.9, 0.9, h * 2, ax + i * 6, CEIL - 1.35, az, beamM, arenaShell, true);
   }
   // határoló falak: teljes magasságúak, a mennyezetig érnek
   const wm = stdMat(0x6b6558, { roughness: 0.8 });
   const wallBox = (cx, cz, w, d) => {
-    addBox(w, H, d, cx, GY + H / 2, cz, wm, undergroundArena, true);
+    addBox(w, H, d, cx, GY + H / 2, cz, wm, arenaShell, true);
     arenaWallObs.push({ x: cx, z: cz, hx: w / 2, hz: d / 2, top: CEIL });
   };
   wallBox(ax, az - h - 1, h * 2 + 4, 2); wallBox(ax, az + h + 1, h * 2 + 4, 2);
@@ -72,6 +90,7 @@ const ARENA_LAYOUTS = [
   const roof = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshBasicMaterial({ color: 0x000000 }));
   roof.rotation.x = -Math.PI / 2; roof.position.y = -0.3; roof.castShadow = true;
   scene.add(roof);
+  applyInteriorShadowRule(undergroundArena);            // csak a statikus elemek; a roof a scene-ben van, castShadow = true marad
   arenaObstacles.length = 0;
   arenaWallObs.forEach(o => arenaObstacles.push(o));
 })();
@@ -90,6 +109,7 @@ function applyArenaLayout(idx) {
     const r = addBox(w, 0.3, d * 1.1, ax + dx, GY + ht * 0.45, az + dz, mat, arenaLayoutGroup, true);
     r.rotation.x = -0.35;
   });
+  applyInteriorShadowRule(arenaLayoutGroup);
   arenaObstacles.length = 0;
   arenaWallObs.forEach(o => arenaObstacles.push(o));
   arenaLayoutObs.forEach(o => arenaObstacles.push(o));
@@ -118,16 +138,124 @@ function pickArenaLayout() {
   lastArenaLayout = k;
   return k;
 }
+// ----- Belső terek (parliament-interior-3d.js, school-interior-3d.js): egyszer épülnek, alapból rejtve -----
+// A párbaj helyszíne a SETTINGS.bgBuilding szerint változik: 'parliament' = Kupolacsarnok, 'school' = Iskola Aulája,
+// 'both' = párbajonként felváltva a kettő. Ha egy belső tér nem tölt be, a föld alatti aréna a visszaesés.
+// A közös elemek (sarokoszlopok logókkal, pontfények) minden helyszínen megmaradnak; a belső tér saját padlót, falat és mennyezetet hoz.
+const ARENA_INTERIORS = {};
+// Közös összevonó a belső terek statikus geometriájához: a group (akár többszintű) meshei (anyag, castShadow, receiveShadow)
+// kulcs szerint egy-egy összevont BufferGeometry-meshbe kerülnek (pozíció, forgatás, skálázás, indexelt és nem indexelt geometria is).
+// A csúcsok a group terébe kerülnek, ezért az összevont mesh mátrixa egységmátrix: egyszer updateMatrix(), majd matrixAutoUpdate = false.
+// Ami nem vonható össze (textúrás/tömb-anyag, geometria-tömb nélkül, rejtett node, nem mesh), a helyén marad, de a mátrixa befagy.
+// Az obstacles listát nem érinti. Visszaadja: { before, after } meshszám.
+function mergeStaticInterior(THREE, root) {
+  if (typeof mergeGeometryParts !== 'function' || typeof nodeAffine !== 'function' || typeof compose !== 'function') return null;
+  const ID = { L: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] };
+  const matIds = new Map(), buckets = new Map(), used = [];
+  let before = 0;
+  (function walk(o, A) {
+    for (const c of o.children.slice()) {
+      if (c.visible === false) continue;
+      const Ac = compose(A, nodeAffine(c));
+      if (c.children && c.children.length) walk(c, Ac);
+      if (!c.isMesh) continue;
+      before++;
+      const g = c.geometry, mat = c.material;
+      const pa = g && g.attributes && g.attributes.position && g.attributes.position.array;
+      const na = g && g.attributes && g.attributes.normal && g.attributes.normal.array;
+      if (!pa || !na || !mat || Array.isArray(mat) || mat.map || mat.alphaMap) continue;
+      if (!matIds.has(mat)) matIds.set(mat, matIds.size);
+      const key = matIds.get(mat) + '|' + (c.castShadow ? 1 : 0) + '|' + (c.receiveShadow ? 1 : 0);
+      if (!buckets.has(key)) buckets.set(key, { mat, cast: !!c.castShadow, recv: !!c.receiveShadow, parts: [] });
+      buckets.get(key).parts.push({ pos: pa, nrm: na, idx: g.index ? g.index.array : null, A: Ac });
+      used.push(c);
+    }
+  })(root, ID);
+  if (!used.length) return { before, after: before };
+  used.forEach(m => { if (m.parent) m.parent.remove(m); if (m.geometry && m.geometry.dispose) m.geometry.dispose(); });
+  // az így üressé vált közbenső csoportok eltávolítása
+  (function prune(o) {
+    for (const c of o.children.slice()) {
+      if (c.isMesh || c.isSprite || c.isLight) continue;
+      if (c.children && c.children.length) prune(c);
+      if (c.children && !c.children.length && c.parent) c.parent.remove(c);
+    }
+  })(root);
+  let made = 0;
+  for (const B of buckets.values()) {
+    const r = mergeGeometryParts(B.parts);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(r.pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(r.nrm, 3));
+    geo.setIndex(new THREE.BufferAttribute(r.idx, 1));
+    const m = new THREE.Mesh(geo, B.mat);
+    m.castShadow = B.cast; m.receiveShadow = B.recv;
+    m.updateMatrix(); m.matrixAutoUpdate = false;       // a csúcsok már a group terében vannak: az egységmátrix végleges
+    m.userData.mergedStatic = true;
+    root.add(m);
+    made++;
+  }
+  let rest = 0;
+  root.traverse(o => { if (o === root) return; if (!o.userData.mergedStatic) { if (o.updateMatrix) o.updateMatrix(); o.matrixAutoUpdate = false; } if (o.isMesh) rest++; });
+  return { before, after: rest };
+}
+function registerArenaInterior(key, builder) {
+  if (typeof builder !== 'function') return;
+  try {
+    const r = builder(THREE, ARENA, GY, ARENA_CEIL);
+    if (!r || !r.group || !Array.isArray(r.obstacles)) return;
+    applyInteriorShadowRule(r.group);                    // előbb a castShadow kikapcsolása, így az összevonás kevesebb (árnyék-kulcs szerinti) meshet hagy
+    r.merged = mergeStaticInterior(THREE, r.group);      // ~100+ külön mesh helyett anyagonként egy
+    r.group.name = key === 'parliament' ? 'ParliamentInterior' : key === 'school' ? 'SchoolInterior' : key;
+    r.group.visible = false;
+    undergroundArena.add(r.group);
+    ARENA_INTERIORS[key] = r;
+  } catch (e) { console.warn('Belső tér nem épült fel: ' + key, e); }
+}
+registerArenaInterior('parliament', typeof buildParliamentInterior === 'function' ? buildParliamentInterior : null);
+registerArenaInterior('school', typeof buildSchoolInterior === 'function' ? buildSchoolInterior : null);
+let arenaVenue = 'underground', arenaBothTurn = 0;
+function pickArenaVenue() {
+  const mode = (typeof SETTINGS !== 'undefined' && SETTINGS.bgBuilding) || 'parliament';
+  if (mode === 'both') {
+    const keys = ['parliament', 'school'].filter(k => ARENA_INTERIORS[k]);
+    if (!keys.length) return 'underground';
+    return keys[arenaBothTurn++ % keys.length];
+  }
+  return ARENA_INTERIORS[mode] ? mode : 'underground';
+}
+function setArenaVenue(v) {
+  arenaVenue = v;
+  const inner = v !== 'underground' && !!ARENA_INTERIORS[v];
+  if (!inner) arenaVenue = 'underground';
+  arenaShell.visible = !inner;
+  arenaLayoutGroup.visible = !inner;
+  Object.keys(ARENA_INTERIORS).forEach(k => { ARENA_INTERIORS[k].group.visible = inner && k === v; });
+  arenaObstacles.length = 0;
+  (inner ? ARENA_INTERIORS[v].obstacles : arenaWallObs).forEach(o => arenaObstacles.push(o));
+}
+function arenaVenueName() {
+  return arenaVenue !== 'underground' && ARENA_INTERIORS[arenaVenue] ? ARENA_INTERIORS[arenaVenue].name : ARENA_LAYOUTS[Math.max(lastArenaLayout, 0)].name;
+}
 function showUndergroundArena() {
   arenaVisible = true;
   undergroundArena.visible = true;
-  const k = pickArenaLayout();
-  applyArenaLayout(k);
+  setArenaVenue(pickArenaVenue());
+  let k;
+  if (arenaVenue === 'underground') { k = pickArenaLayout(); applyArenaLayout(k); }   // a fedezék-elrendezés csak a föld alatti csarnoknál választódik
+  else k = Math.max(lastArenaLayout, 0);
   return k;
 }
 function hideUndergroundArena() {
   arenaVisible = false;
   undergroundArena.visible = false;
+  if (typeof sun !== 'undefined') sun.intensity = 1.0;   // biztonsági visszaállítás minden kilépési úton (endDuel, főmenü, új játék, megszakítás)
+}
+// Diagnosztika: az éppen látható párbaj-tér (ParliamentInterior / SchoolInterior / undergroundArena) és a gyökere; null, ha nincs aktív aréna.
+function arenaActiveVenue() {
+  if (!undergroundArena.visible) return null;
+  if (arenaVenue !== 'underground' && ARENA_INTERIORS[arenaVenue]) return { name: ARENA_INTERIORS[arenaVenue].group.name, root: ARENA_INTERIORS[arenaVenue].group };
+  return { name: 'undergroundArena', root: undergroundArena };
 }
 
 // A eddig felépített jelenet-gyökerek statikus környezetnek számítanak a diagnosztikában (a bábuk és harcosok ezután jönnek létre).

@@ -279,6 +279,26 @@ function sceneStats() {
     activeTriangles: out.static.activeTriangles + out.dynamic.activeTriangles,
     activeCastShadow: out.static.activeCastShadow + out.dynamic.activeCastShadow
   };
+  // aktív párbaj-tér (ParliamentInterior / SchoolInterior / undergroundArena): aktív mesh- és háromszögszám, vető és fogadó meshek
+  out.venue = null;
+  try {
+    const av = typeof arenaActiveVenue === 'function' ? arenaActiveVenue() : null;
+    if (av) {
+      const b = { meshes: 0, activeMeshes: 0, activeTriangles: 0, activeCastShadow: 0, activeReceiveShadow: 0 };
+      const w = (o, vis) => {
+        const v = vis && o.visible !== false;
+        if (o.geometry && o.isSprite !== true) {
+          b.meshes++;
+          if (v) { b.activeMeshes++; b.activeTriangles += tris(o); if (o.castShadow === true) b.activeCastShadow++; if (o.receiveShadow === true) b.activeReceiveShadow++; }
+        }
+        for (const c of o.children || []) w(c, v);
+      };
+      w(av.root, true);
+      b.activeTriangles = Math.round(b.activeTriangles);
+      out.venue = Object.assign({ name: av.name }, b);
+    }
+  } catch (e) { out.venue = null; }
+  out.sunIntensity = (typeof sun !== 'undefined') ? sun.intensity : null;
   out.env = { mergedFrom: BLDG.stats.envBefore, mergedTo: BLDG.stats.envAfter };
   try { out.renderer = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries }; } catch (e) { out.renderer = null; }
   return out;
@@ -295,7 +315,8 @@ try {
       box.textContent = 'draw calls: ' + (r ? r.calls : '?') + '   háromszög: ' + (r ? r.triangles : '?') +
         '\nmesh (aktív): ' + s.total.activeMeshes + '   castShadow: ' + s.total.activeCastShadow +
         '\n  statikus: ' + s.static.activeMeshes + ' mesh / ' + s.static.activeCastShadow + ' vető' +
-        '\n  dinamikus: ' + s.dynamic.activeMeshes + ' mesh / ' + s.dynamic.activeCastShadow + ' vető';
+        '\n  dinamikus: ' + s.dynamic.activeMeshes + ' mesh / ' + s.dynamic.activeCastShadow + ' vető' +
+        (s.venue ? '\n  párbaj-tér (' + s.venue.name + '): ' + s.venue.activeMeshes + ' mesh / ' + s.venue.activeTriangles + ' háromszög / ' + s.venue.activeCastShadow + ' vető / ' + s.venue.activeReceiveShadow + ' fogadó  nap: ' + s.sunIntensity : '');
     }, 1000);
   }
 } catch (e) {}

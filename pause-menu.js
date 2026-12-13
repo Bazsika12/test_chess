@@ -6,7 +6,7 @@
       function abortDuel() {                                    // párbaj megszakítása (Főmenü) – onEnd nélkül
         clearFire();
         resetAds();
-        undergroundArena.visible = false;
+        hideUndergroundArena();                                   // a csarnok elrejtése + a napfény visszaállítása
         if (duel.bot && duel.bot.mesh) { scene.remove(duel.bot.mesh); duel.bot.mesh = null; }
         if (duel.playerMesh) { scene.remove(duel.playerMesh); duel.playerMesh = null; }
         duel.projectiles.forEach(p => scene.remove(p.mesh));

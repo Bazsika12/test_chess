@@ -54,6 +54,31 @@ A párbaj nem a felszínen zajlik, hanem a sakktábla alatt, egy zárt föld ala
   4. **Oszlopcsarnok** – teljes magasságú oszlopok rácsban.
 - A határoló falak és az oszlopok ütköznek, takarnak és lövedéket fognak fel. A bot 35% HP alatt fedezéket keres a bejárt elrendezésben.
 
+## Párbaj-helyszínek: belső terek (v31)
+A párbaj helyszíne a **Beállítások → Helyszín (háttér és párbaj)** (`SETTINGS.bgBuilding`) szerint változik:
+- **Országház** (alap): a párbaj az *Országház – Kupolacsarnok* belső terében zajlik (`parliament-interior-3d.js`, `buildParliamentInterior`).
+- **Iskolaépület**: a párbaj az *Iskolaépület – Aula és folyosó* helyszínen zajlik (`school-interior-3d.js`, `buildSchoolInterior`).
+- **Mindkettő**: párbajonként felváltva az Országház és az Aula.
+- **Visszaesés:** ha valamelyik belső tér nem épül fel (hiányzó vagy hibás modul), a játék a korábbi föld alatti arénát használja, négy elrendezéssel.
+
+Működés: mindkét belső tér egyszer épül fel induláskor, alapból rejtve (`visible = false`). Párbaj alatt csak az aktív belső tér csoportja látszik; a föld alatti csarnok héja (padló, mennyezet, gerendák, falak) és az elrendezés-csoport ilyenkor rejtett. Az ütközők (`arenaObstacles`) az aktív belső tér `{ x, z, hx, hz, top }` listáját veszik át, a (0, ±12) spawn-pontok és a spawn-sáv szabadok. A sarokoszlopok logókkal és a pontfények minden helyszínen közösek, így a belső terek is meg vannak világítva. A banner terepneve a tényleges helyszín neve. Ellenőrzés: `venue_test.js` (22 ellenőrzés).
+
+**Összevont statikus geometria (v32):** a belső terek felépítése után az `underground-arena.js` közös `mergeStaticInterior()` függvénye a `group` meshjeit (anyag + `castShadow` + `receiveShadow` kulcs szerint) egy-egy összevont `BufferGeometry` meshbe vonja (pozíció, forgatás, skálázás, beágyazott csoportok, indexelt és nem indexelt geometria is). Az Országház-belső 97 meshből 13, az Aula 98-ból 17 lett. Az összevont meshek csúcsai már a `group` terében vannak, így egyszer `updateMatrix()`, majd `matrixAutoUpdate = false`; a többi (textúrás anyag, rejtett elem) a helyén marad, befagyasztott mátrixszal. Az `obstacles` lista változatlan (bit-azonos a v31-gyel). Ellenőrzés: `merge_test.js`.
+
+**Árnyékvetés a belső terekben (v33):** az `underground-arena.js` `INTERIOR_CAST_SHADOW = false` kapcsolója kikapcsolja a `castShadow`-ot a zárt aréna összes statikus meshén (belső terek, föld alatti héj, fedezék-elrendezések, sarokoszlopok). A mennyezet és a felszín alatti `roof` elzárja a nap fényét, a belső `PointLight`-ok pedig nem vetnek árnyékot, így az árnyéktérkép-renderelés itt felesleges volt. Az összevonás előtt fut, ezért az Aula 17 helyett 14 meshre olvad. A harcosok (`buildFighterMesh`) és a `roof` mesh továbbra is vet árnyékot. Visszakapcsolás: `INTERIOR_CAST_SHADOW = true`.
+
+**Árnyékmintavétel és nap párbaj alatt (v34):** az `INTERIOR_RECEIVE_SHADOW = false` kapcsoló az `applyInteriorShadowRule()`-ban (az összevonás előtt) kikapcsolja a `receiveShadow`-ot a belső terek, a föld alatti héj és az elrendezések statikus meshein. A `startDuel()` a `sun.intensity`-t 0-ra állítja (a `sun.visible` `true` marad, így nincs shader-újrafordítás), az `endDuel()` 1.0-ra vissza; a `hideUndergroundArena()` (főmenü, új játék, párbaj-megszakítás) is visszaállítja. Visszakapcsolás: `INTERIOR_RECEIVE_SHADOW = true`.
+
+**Diagnosztika (`#stats`, `fpsChessStats()`):** párbaj közben a kimenet `venue` mezője és a bal felső kijelző külön sora megadja a látható párbaj-tér (`ParliamentInterior`, `SchoolInterior` vagy `undergroundArena`) aktív mesh- és háromszögszámát, a vető és fogadó meshek számát, valamint a nap intenzitását. Sakk módban a `venue` értéke `null`.
+
+## Kompakt mobil HUD
+Fekvő telefonon (`max-width: 960px` és `max-height: 540px`) és keskeny kijelzőn (`max-width: 760px`) a HUD kisebb és kevesebb helyet takar:
+- **Sakk:** keskeny állapotsáv (`padding: 4px 10px`), a jelmagyarázat rejtett, a gombok kisebbek és áttetszőbbek, az üres veszteség-dobozok (amíg nincs leütött bábu) nem foglalnak helyet. Fekvő telefonon az állapotsáv középen, a veszteség-dobozok két oldalon állnak.
+- **Párbaj:** kisebb harcos-panelek (`min(210px, 31vw)`, 32×32 avatar), kis időzítő, a szünet gomb az időzítő alatt, a banner (`top: 30%`) kisebb betűkkel az időzítő és a szünet gomb alatt ér véget. A kezelési tipp (`#duel-hint`) párbaj alatt rejtett.
+- **Terep:** a párbaj-indításkor nincs felső toast; a terep neve a banner alsó sorában látszik.
+- **Promóció-választó:** fekvő telefonon 4 oszlopos, hogy kiférjen.
+- Az elrendezést valódi Chromiumban ellenőrzi a `layout.js` hat méreten (álló: 375×812, 360×800; fekvő: 844×390, 740×360, 667×375; asztali: 1280×720).
+
 ## Háttér-épületek (buildings-environment.js)
 A sakktábla mögött a központi helyszínen két 3D épület áll: az Országház (`parliament-3d.js`) és a szegedi iskolaépület (`school-campus.js`). A beállításokban választható, hogy csak az egyik, vagy mindkettő (kombinált) látszódjon, egymás mellett.
 - **Elhelyezés:** a helyszín középpontja (0, -122). Kombinált módban az Országház x = -70, az iskola x = 70 pontban áll, a homlokzatok a tábla felé néznek.
@@ -133,7 +158,7 @@ A főmenü és a szünet panel **⚙ Beállítások** gombjával érhető el. A 
 - **Kontroller érzékenység** (alap 1.00×): a jobb kar célzási sebessége.
 - **Kontroller holtzóna** (alap 15%, tartomány 5–35%).
 - **Auto-Aim** (alap BE): a kontroller/nyilas célsegítés ki- és bekapcsolása.
-- **Háttérépület** (alap Országház): Országház, Iskolaépület vagy Mindkettő (kombinált) – a helyszín-elrendezés azonnal változik.
+- **Helyszín (háttér és párbaj)** (alap Országház): Országház, Iskolaépület vagy Mindkettő – a háttér azonnal változik, a párbaj-aréna a következő párbajtól (lásd: Párbaj-helyszínek).
 - **Grafikai minőség** (alap Magas): Alacsony / Közepes / Magas – árnyékok be/ki és felbontás, a szikra- és szilánkszám csökkentése.
 - **Alapértékek** gomb visszaállítja a fenti értékeket.
 
@@ -144,11 +169,11 @@ A Beállítások panel alján három rész: **Mobil**, **Egér + billentyűzet**
 | Eszköz | Sakk | Párbaj |
 | :--- | :--- | :--- |
 | **PC** | Bal klikk: választás • jobb gomb/húzás: kamera • görgő: nagyítás • `R`: kamera-reset | `W A S D` mozgás • egér célzás • **bal gomb vagy `F`**: lövés • `Shift` futás • `Space`: ugrás |
-| **Mobil / tablet** | Koppintás: választás • húzás: kamera | Bal joystick: mozgás • **a kijelző húzása: célzás** • **a kijelző rövid koppintása: egy lövés** • ⤒ ugrás |
+| **Mobil / tablet** | Koppintás: választás • húzás: kamera | Bal joystick: mozgás • **a kijelző húzása: célzás** • **rövid koppintás: egy lövés** • **az ujj nyomva tartása (140 ms után): folyamatos sorozatlövés** • ⤒ ugrás |
 | **Smart TV távirányító / csak billentyűzet** | – | `↑`/`↓` mozgás • `←`/`→` fordulás • `Enter` / `OK` / `F`: lövés • `Space` vagy `0`: ugrás |
 | **Kontroller (Gamepad)** | – | Bal kar: mozgás • jobb kar: célzás • `RT`/`RB`/`X`: lövés • `A`: ugrás • `LT`: célzás (ADS) |
 
-* **Többujjas érintés:** az egyik ujj a joystickkal mozog, a másik a kijelzőt húzva céloz, a másik ujj koppintása lő. Lövésnek számít a rövid (260 ms-nál rövidebb), alig mozduló (12 px alatti) érintés; a húzás, a hosszú nyomás és a megszakadt érintés nem lő. Dedikált tűz gomb nincs; tartós tűz érintéssel nincs, minden koppintás egy lövés. A játék letiltja a görgetést és a szövegkijelölést, és a párbaj végén (`endDuel`) a lövés/célzás állapota mindig törlődik.
+* **Többujjas érintés:** az egyik ujj a joystickkal mozog, a másik a kijelzőt húzva céloz, a másik ujj koppintva vagy tartva lő. Rövid koppintás (140 ms-nál rövidebb, 14 px-nél kisebb elmozdulás) egy azonnali lövés; ha az ujj 140 ms-nál tovább a kijelzőn marad (akár célzás közben húzva is), folyamatos tűz indul a felengedésig. A megszakadt érintés (pointercancel) leállítja a tüzet és nem lő; több ujjnál a sorozat addig tart, amíg legalább egy tartó ujj a kijelzőn van. Dedikált tűz gomb nincs. A játék letiltja a görgetést és a szövegkijelölést, és a párbaj végén (`endDuel`) a lövés/célzás állapota mindig törlődik.
 * **Auto-Aim:** nyílgombokkal, távirányítóval vagy kontrollerrel játszva lágy célzásrásegítés kapcsol be: ha az ellenfél a célkeresztől kb. ±30°-os kúpban van és nincs takarásban, a célkereszt finoman rásimul. Egérrel és érintéssel nincs rásegítés.
 * **Telefon:** a vezérlők `100dvh` magasságra és biztonságos alsó margóra (`safe-area-inset-bottom`) igazodnak, így az ugrás gomb nem tűnik el a böngésző alsó sávja mögött.
 * **Álló képernyő:** portré képaránynál a sakk-kamera automatikusan távolabb megy, így az egész 8×8-as tábla egyben látszik.
