@@ -21,6 +21,8 @@
       function pauseGame() {
         if (gamePaused || (mode !== 'CHESS' && mode !== 'DUEL')) return;
         gamePaused = true;
+        releaseAds();
+        resetChessGestures();
         try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (err) {}   // Space/Enter ne nyomjon meg gombot
         clearFire();
         for (const k in keys) keys[k] = false;

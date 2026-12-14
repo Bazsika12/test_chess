@@ -3855,32 +3855,49 @@ markStaticBaseline();
       }
 
       let activeBubbles = 0;
+      const activeBubbleSet = new Set();
+      function releaseBubble(rec) {
+        if (!activeBubbleSet.delete(rec)) return;
+        rec.parent.remove(rec.sp); rec.tex.dispose(); rec.mat.dispose();
+        activeBubbles = activeBubbleSet.size;
+      }
+      function clearBubbles() {
+        for (const rec of Array.from(activeBubbleSet)) releaseBubble(rec);
+        activeBubbleSet.clear();
+        activeBubbles = 0;
+      }
       function showBubble(parent, text, pos, dur) {
         if (activeBubbles >= 5) return;
         const c = document.createElement('canvas');
-        c.width = 640; c.height = 128;
+        c.width = 960; c.height = 200;                       // v36: nagyobb felbontás, olvashatóbb szöveg
         const ctx = c.getContext('2d');
-        ctx.fillStyle = 'rgba(255,255,255,0.96)';
-        if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(6, 6, 628, 100, 28); ctx.fill(); } else ctx.fillRect(6, 6, 628, 100);
-        ctx.fillStyle = 'rgba(255,255,255,0.96)';
-        ctx.beginPath(); ctx.moveTo(300, 104); ctx.lineTo(320, 126); ctx.lineTo(340, 104); ctx.fill();
-        ctx.fillStyle = '#0f172a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        let fs = 46;
+        ctx.fillStyle = 'rgba(255,255,255,0.97)';
+        ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 5; ctx.lineJoin = 'round';
+        if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(8, 8, 944, 150, 40); ctx.fill(); ctx.stroke(); } else { ctx.fillRect(8, 8, 944, 150); ctx.strokeRect(8, 8, 944, 150); }
+        ctx.beginPath(); ctx.moveTo(450, 156); ctx.lineTo(480, 194); ctx.lineTo(510, 156); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(450, 158); ctx.lineTo(480, 194); ctx.lineTo(510, 158); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.97)'; ctx.fillRect(455, 152, 50, 8);   // a farok illesztése a keretbe
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        let fs = 56;
         ctx.font = `bold ${fs}px "Segoe UI", Arial, sans-serif`;
-        while (ctx.measureText(text).width > 590 && fs > 22) { fs -= 2; ctx.font = `bold ${fs}px "Segoe UI", Arial, sans-serif`; }
-        ctx.fillText(text, 320, 58);
+        while (ctx.measureText(text).width > 880 && fs > 30) { fs -= 2; ctx.font = `bold ${fs}px "Segoe UI", Arial, sans-serif`; }
+        ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(255,255,255,0.95)';             // világos glória + sötét szöveg: bármilyen háttér előtt kontrasztos
+        ctx.strokeText(text, 480, 86);
+        ctx.fillStyle = '#0b1220'; ctx.shadowColor = 'rgba(15,23,42,0.45)'; ctx.shadowBlur = 3; ctx.shadowOffsetY = 1;
+        ctx.fillText(text, 480, 86);
         const tex = new THREE.CanvasTexture(c);
         const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
         const sp = new THREE.Sprite(mat);
-        sp.scale.set(6, 1.2, 1);
+        const bk = parent === scene ? 1 : 0.64;          // táblán álló bábu: teljes méret; párbaj-harcos feletti buborék a régi világméret
+        sp.scale.set(9.4 * bk, 1.95 * bk, 1);
         sp.position.set(pos.x, pos.y, pos.z);
         sp.renderOrder = 20;
         parent.add(sp);
-        activeBubbles++;
+        const rec = { parent, sp, tex, mat };
+        activeBubbleSet.add(rec);
+        activeBubbles = activeBubbleSet.size;
         const y0 = pos.y;
-        addTween(dur, u => { mat.opacity = u > 0.8 ? (1 - u) / 0.2 : 1; sp.position.y = y0 + u * 0.5; }, () => {
-          parent.remove(sp); tex.dispose(); mat.dispose(); activeBubbles--;
-        });
+        addTween(dur, u => { mat.opacity = u > 0.8 ? (1 - u) / 0.2 : 1; sp.position.y = y0 + u * 0.5; }, () => releaseBubble(rec));
       }
 
       const PIECE_TOPS = { 1: 2.4, 2: 3.2, 3: 3.7, 4: 3.2, 5: 3.9, 6: 4.5 };
@@ -3889,7 +3906,7 @@ markStaticBaseline();
         if (!mesh || mesh.userData.charId === undefined || mesh.userData.charId < 0) return;
         const em = randomEmote(mesh.userData.charId);
         const top = PIECE_TOPS[mesh.userData.type] + 2.8;
-        showBubble(scene, em.t, { x: mesh.position.x, y: BOARD_TOP + top, z: mesh.position.z }, 2.4);
+        showBubble(scene, em.t, { x: mesh.position.x, y: BOARD_TOP + top, z: mesh.position.z }, 4.2);
         const ry = mesh.rotation.y;
         addTween(1.1, u => {
           if (em.a === 'wobble') mesh.rotation.z = Math.sin(u * Math.PI * 6) * 0.25 * (1 - u);
@@ -3904,7 +3921,7 @@ markStaticBaseline();
       function updateIdleEmotes(dt) {
         idleEmoteT -= dt;
         if (idleEmoteT > 0) return;
-        idleEmoteT = 4 + Math.random() * 5;
+        idleEmoteT = 9 + Math.random() * 9;
         if (mode !== 'CHESS' || (game.phase !== 'IDLE' && game.phase !== 'BOT')) return;
         const occ = [];
         for (let i = 0; i < 64; i++) if (meshAt[i]) occ.push(i);
@@ -4087,6 +4104,8 @@ markStaticBaseline();
 
       function startDuel(info) {
         clearPause();
+        resetChessGestures();
+        clearBubbles();
         const layout = showUndergroundArena();                // a föld alatti csarnok megjelenik, spawn-tiszta elrendezéssel
         sun.intensity = 0;                                    // zárt tér: a napfény nem éri; a sun.visible marad true (nincs shader-újrafordítás)
         mode = 'DUEL';
@@ -4206,7 +4225,7 @@ markStaticBaseline();
         f.hp = Math.max(0, f.hp - real);
         if (f.human) {
           SND.hurt();
-          duel.shakeT = 0.14; duel.shakeAmp = 0.011 + Math.min(0.014, real * 0.00035);   // finom kamerarázkódás (a célkereszt tartható marad)
+          duel.shakeT = 0.09; duel.shakeAmp = 0.0045 + Math.min(0.006, real * 0.00018);   // alig érezhető rázkódás (a célkereszt tartható marad)
           if (head) setHint('Fejlövés!');
           ui('hurt-flash').style.opacity = '1';
           later(() => { ui('hurt-flash').style.opacity = '0'; }, 160);
@@ -4356,6 +4375,10 @@ markStaticBaseline();
       }
       // Célzási szorzó: ADS (jobb gomb / LT) alatt lassabb a nézés, a pontosabb célzáshoz
       function lookK() { return 1 - 0.55 * (duel.adsK || 0); }
+      function releaseAds() {
+        duel.adsMouse = false;
+        if (mode === 'DUEL') resetAds();
+      }
       function resetAds() { duel.adsMouse = false; duel.adsK = 0; camera.fov = 60; camera.updateProjectionMatrix(); }
 
       function updateProjectiles(dt) {
@@ -4475,8 +4498,8 @@ markStaticBaseline();
         if (duel.shakeT > 0) {                                  // képernyőrázkódás: rövid, gyorsan lecsengő
           duel.shakeT -= dt;
           if (duel.shakeT > 0) {
-            const j = duel.shakeAmp * duel.shakeT / 0.14;
-            camera.rotation.x += (Math.random() - 0.5) * 2 * j; camera.rotation.y += (Math.random() - 0.5) * 2 * j; camera.rotation.z = (Math.random() - 0.5) * 1.2 * j;
+            const j = duel.shakeAmp * duel.shakeT / 0.09;
+            camera.rotation.x += (Math.random() - 0.5) * 2 * j; camera.rotation.y += (Math.random() - 0.5) * 2 * j; camera.rotation.z = (Math.random() - 0.5) * 0.4 * j;
           }
         }
         p.fireCd -= dt;
@@ -4596,6 +4619,25 @@ markStaticBaseline();
       });
 
       const ptr = { down: false, x: 0, y: 0, moved: 0, button: 0, id: null };
+      // Kétujjas csippentős zoom (sakk mód): az aktív érintések helye; két ujj távolságának változása állítja az orbit.dist-et
+      const ORBIT_DIST_MIN = 13, ORBIT_DIST_MAX = 48;
+      const chessTouches = new Map();                  // pointerId -> {x, y}
+      const pinch = { active: false, d0: 0, dist0: 30 };
+      function pinchDistance() {
+        const it = chessTouches.values(); const a = it.next().value, b = it.next().value;
+        return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+      }
+      function resetChessGestures() {
+        chessTouches.clear();
+        pinch.active = false; pinch.d0 = 0; pinch.dist0 = orbit.dist;
+        ptr.down = false; ptr.id = null; ptr.moved = 0;
+      }
+      function pinchUpdate() {
+        if (chessTouches.size < 2) { pinch.active = false; return; }
+        const d = pinchDistance();
+        if (!pinch.active) { pinch.active = true; pinch.d0 = Math.max(d, 1); pinch.dist0 = orbit.dist; ptr.moved = 999; return; }   // pinch közben nincs bábu-kiválasztás
+        orbit.dist = clamp(pinch.dist0 * pinch.d0 / Math.max(d, 1), ORBIT_DIST_MIN, ORBIT_DIST_MAX);   // széthúzás = nagyítás
+      }
       const raycaster = new THREE.Raycaster();
       const ndc = new THREE.Vector2();
       function pickAt(cx, cy) {
@@ -4608,13 +4650,54 @@ markStaticBaseline();
         if (!hits.length) return;
         const o = hits[0].object;
         const sq = o.userData.sq !== undefined ? o.userData.sq : o.parent.userData.sq;
-        if (sq !== undefined) onSquareClick(sq);
+        if (sq !== undefined) { kingTap(sq); onSquareClick(sq); }
+      }
+      // Easter egg („vicces bug”): ha valaki egymás után 5-ször a saját királyára koppint, a király megnő, a bábuk táncolnak, és beszól.
+      // Tisztán vizuális: csak scale / rotation.z változik, a játékállást, a lépéslogikát és az ütközőket nem érinti.
+      const KING_QUIPS = ['Ne bökdösd a királyt – épp táncórán van! 💃', 'Rendben, rendben, szuperkirály üzemmód! 👑', 'Bug? Nem, ez feature! 🐛', 'Királyi diszkó, mindenki táncol! 🪩'];
+      let kingTaps = 0, kingTapT = 0, partyActive = false, partyMeshes = [], partyToken = 0;
+      function cancelKingParty() {
+        for (const m of partyMeshes) { m.scale.setScalar(1); m.rotation.z = 0; }
+        partyMeshes = [];
+        partyActive = false; kingTaps = 0; kingTapT = 0;
+        partyToken++;
+      }
+      function kingTap(sq) {
+        if (mode !== 'CHESS' || !game.state) return;
+        const p = game.state.b[sq];
+        if (!(p && (p & 7) === 6 && (p >> 3) === game.playerSide)) { kingTaps = 0; return; }
+        const now = performance.now();
+        if (now - kingTapT > 3000) kingTaps = 0;
+        kingTapT = now; kingTaps++;
+        if (kingTaps >= 5) { kingTaps = 0; kingParty(sq); }
+      }
+      function kingParty(ksq) {
+        if (partyActive || !meshAt[ksq]) return;
+        partyActive = true;
+        const token = ++partyToken;
+        const king = meshAt[ksq], dancers = [];
+        for (let i = 0; i < 64; i++) if (meshAt[i] && i !== ksq) dancers.push([meshAt[i], i * 0.7]);
+        partyMeshes = [king].concat(dancers.map(d => d[0]));
+        showBubble(scene, KING_QUIPS[Math.floor(Math.random() * KING_QUIPS.length)], { x: king.position.x, y: BOARD_TOP + PIECE_TOPS[6] + 3.4, z: king.position.z }, 4.2);
+        addTween(3.2, u => {
+          if (token !== partyToken) return;
+          const env = Math.sin(u * Math.PI);                                   // lágy be- és kilépés
+          if (king.parent) { king.scale.setScalar(1 + 0.7 * env); king.rotation.z = Math.sin(u * 38) * 0.14 * env; }
+          for (const [m, ph] of dancers) if (m.parent) { m.scale.setScalar(1 + 0.1 * env * Math.abs(Math.sin(u * 30 + ph))); m.rotation.z = Math.sin(u * 34 + ph) * 0.2 * env; }
+        }, () => {
+          if (token !== partyToken) return;
+          if (king.parent) { king.scale.setScalar(1); king.rotation.z = 0; }
+          for (const [m] of dancers) if (m.parent) { m.scale.setScalar(1); m.rotation.z = 0; }
+          partyMeshes = [];
+          partyActive = false;
+        });
       }
 
       canvas.addEventListener('pointerdown', e => {
         if (gamePaused) return;
         if (mode === 'CHESS') {
-          if (ptr.id !== null) return;                       // sakk módban csak az első ujj/egér számít
+          if (e.pointerType === 'touch') { chessTouches.set(e.pointerId, { x: e.clientX, y: e.clientY }); pinchUpdate(); }
+          if (ptr.id !== null) return;                       // forgatás / kiválasztás: az első ujj/egér; a második ujj csak a zoomot állítja
           ptr.id = e.pointerId; ptr.down = true; ptr.x = e.clientX; ptr.y = e.clientY; ptr.moved = 0; ptr.button = e.button;
         } else if (mode === 'DUEL') {
           if (e.pointerType === 'touch') {
@@ -4640,6 +4723,7 @@ markStaticBaseline();
       });
       window.addEventListener('pointermove', e => {
         if (gamePaused) return;
+        if (mode === 'CHESS' && chessTouches.has(e.pointerId)) { chessTouches.set(e.pointerId, { x: e.clientX, y: e.clientY }); pinchUpdate(); }
         if (mode === 'CHESS' && ptr.down && e.pointerId === ptr.id) {
           const dx = e.clientX - ptr.x, dy = e.clientY - ptr.y;
           ptr.moved += Math.abs(dx) + Math.abs(dy);
@@ -4666,6 +4750,7 @@ markStaticBaseline();
         }
       });
       const pointerEnd = e => {
+        if (chessTouches.delete(e.pointerId)) { pinchUpdate(); if (chessTouches.size === 0) pinch.active = false; }
         const tt = touchIds.get(e.pointerId);
         if (tt) {
           clearTimeout(tt.timer);
@@ -4690,7 +4775,7 @@ markStaticBaseline();
       window.addEventListener('contextmenu', e => e.preventDefault());
       canvas.addEventListener('wheel', e => {
         if (mode !== 'CHESS' && mode !== 'MENU') return;
-        orbit.dist = clamp(orbit.dist + Math.sign(e.deltaY) * 2, 16, 48);
+        orbit.dist = clamp(orbit.dist + Math.sign(e.deltaY) * 2, ORBIT_DIST_MIN, ORBIT_DIST_MAX);
       }, { passive: true });
 
       // Lövés: F, Enter, numpad Enter, Smart TV „OK/Select”; ugrás: Space, 0 (távirányító)
@@ -4722,7 +4807,24 @@ markStaticBaseline();
         keys[e.code] = false;
         if (isFireKey(e) && fireSrc.key) { fireSrc.key = false; syncFire(); }
       });
-      window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; clearFire(); });
+      function clearTouchControls() {
+        touchIds.forEach(rec => clearTimeout(rec.timer));
+        touchIds.clear();
+        fireSrc.touch = false;
+        syncFire();
+        joyId = null;
+        joyKnob.style.transform = 'translate(0,0)';
+        touchMove.x = 0; touchMove.z = 0;
+      }
+      function releaseAllInput() {
+        for (const k in keys) keys[k] = false;
+        clearFire();
+        releaseAds();
+        resetChessGestures();
+        clearTouchControls();
+      }
+      window.addEventListener('blur', releaseAllInput);
+      document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAllInput(); });
 
       // Érintős joystick és gombok
       const joyZone = ui('joystick-zone'), joyKnob = ui('joystick-knob');
@@ -4767,6 +4869,9 @@ markStaticBaseline();
         clearPause();
         hideUndergroundArena();                              // sakk / főmenü: a csarnok láthatatlan
         tweens.length = 0; laterQ.length = 0;
+        cancelKingParty();
+        resetChessGestures();
+        clearBubbles();
         game.playerSide = game.menuSide;
         game.state = startState();
         game.ids = initIds();
@@ -4790,6 +4895,12 @@ markStaticBaseline();
       }
       function toMenu() {
         clearPause();
+        cancelKingParty();
+        resetChessGestures();
+        clearBubbles();
+        promoMove = null;
+        closePromo();
+        laterQ.length = 0;
         hideUndergroundArena();                              // sakk / főmenü: a csarnok láthatatlan
         mode = 'MENU';
         game.phase = 'MENU';
@@ -4884,6 +4995,8 @@ markStaticBaseline();
       function pauseGame() {
         if (gamePaused || (mode !== 'CHESS' && mode !== 'DUEL')) return;
         gamePaused = true;
+        releaseAds();
+        resetChessGestures();
         try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (err) {}   // Space/Enter ne nyomjon meg gombot
         clearFire();
         for (const k in keys) keys[k] = false;
