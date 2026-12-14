@@ -71,6 +71,8 @@ Működés: mindkét belső tér egyszer épül fel induláskor, alapból rejtve
 
 **Diagnosztika (`#stats`, `fpsChessStats()`):** párbaj közben a kimenet `venue` mezője és a bal felső kijelző külön sora megadja a látható párbaj-tér (`ParliamentInterior`, `SchoolInterior` vagy `undergroundArena`) aktív mesh- és háromszögszámát, a vető és fogadó meshek számát, valamint a nap intenzitását. Sakk módban a `venue` értéke `null`.
 
+**Bot-mozgás és találati rázkódás (v35):** a Kupolacsarnok 4 pillérjének ütközője 2,05×2,05 (a lábazat szélessége; a látható törzs 1,7 marad), így a bot nem lép vizuálisan a kőtalapzatba. Beakadáskor (`moved < step * 0.4`) a bot nullázza a fal felé mutató simított sebességkomponenst (`vmx`/`vmz`), irányt vált és határozott kitérőt kap (`strafeT = 1,2–2,0 s`); 2,5 egységnél magasabb akadálynál nem ugrál. A fedezékből kikukucskálás ritkább és hosszabb (`coverT > 2,4` után `peekT = 1,8`). A játékost érő találat kamerarázkódása kb. harmadára csökkent (0,14 s, amplitúdó 0,011 + max 0,014; a dőlés `1,2·j`), így a célkereszt találatkor is tartható.
+
 ## Kompakt mobil HUD
 Fekvő telefonon (`max-width: 960px` és `max-height: 540px`) és keskeny kijelzőn (`max-width: 760px`) a HUD kisebb és kevesebb helyet takar:
 - **Sakk:** keskeny állapotsáv (`padding: 4px 10px`), a jelmagyarázat rejtett, a gombok kisebbek és áttetszőbbek, az üres veszteség-dobozok (amíg nincs leütött bábu) nem foglalnak helyet. Fekvő telefonon az állapotsáv középen, a veszteség-dobozok két oldalon állnak.

@@ -2520,7 +2520,9 @@ function buildParliamentInterior(THREE, ARENA, GY, ARENA_CEIL) {
 
   // 5. 4 DÍSZES GÓTIKUS TÁMPILLÉR (TAKTIKAI FEDEZÉK)
   [[-7.0, -5.2], [7.0, -5.2], [-7.0, 5.2], [7.0, 5.2]].forEach(([px, pz]) => {
-    addSolid(px, pz, 1.7, 1.7, H, matLimestone);
+    // a látható törzs 1,7 széles marad; az ütköző a lábazat szélességéhez (2,05) igazodik, hogy a bot ne lépjen vizuálisan a kőtalapzatba
+    box(1.7, H, 1.7, matLimestone, ax + px, GY + H / 2, az + pz, true);
+    obstacles.push({ x: ax + px, z: az + pz, hx: 2.05 / 2, hz: 2.05 / 2, top: GY + H });
     box(2.05, 1.1, 2.05, matPlinth, ax + px, GY + 0.55, az + pz, false);
     box(2.1, 0.28, 2.1, matGold, ax + px, GY + 1.18, az + pz, false);
     box(2.1, 0.35, 2.1, matGold, ax + px, ARENA_CEIL - 0.4, az + pz, false);
@@ -4204,7 +4206,7 @@ markStaticBaseline();
         f.hp = Math.max(0, f.hp - real);
         if (f.human) {
           SND.hurt();
-          duel.shakeT = 0.28; duel.shakeAmp = 0.03 + Math.min(0.035, real * 0.0009);   // feszes kamerarázkódás
+          duel.shakeT = 0.14; duel.shakeAmp = 0.011 + Math.min(0.014, real * 0.00035);   // finom kamerarázkódás (a célkereszt tartható marad)
           if (head) setHint('Fejlövés!');
           ui('hurt-flash').style.opacity = '1';
           later(() => { ui('hurt-flash').style.opacity = '0'; }, 160);
@@ -4268,7 +4270,7 @@ markStaticBaseline();
         if (cover) {
           const tx = cover.x - b.pos.x, tz = cover.z - b.pos.z, td = Math.hypot(tx, tz);
           if (td > 0.8) { mx = tx / td; mz = tz / td; speedMul = 1.2; b.coverT = 0; }
-          else { mx = 0; mz = 0; b.coverT += dt; if (b.coverT > 1.8) { b.coverT = 0; b.peekT = 1.0; } }
+          else { mx = 0; mz = 0; b.coverT += dt; if (b.coverT > 2.4) { b.coverT = 0; b.peekT = 1.8; } }
         } else {
           const fwd = dist > 15 ? 1 : (dist < 8 ? -1 : 0);
           if (b.strafeS === undefined) b.strafeS = b.strafeDir;
@@ -4294,8 +4296,19 @@ markStaticBaseline();
         const moved = Math.hypot(b.pos.x - bx, b.pos.z - bz);
         if (step > 0 && moved < step * 0.4) b.stuckT += dt; else b.stuckT = Math.max(0, b.stuckT - dt);
         if (b.stuckT > 0.2) {
-          b.strafeDir = -b.strafeDir; b.strafeT = 0.5 + Math.random() * 0.7; b.stuckT = 0;
-          if (grounded && Math.random() < 0.6) jump();
+          // az akadály megkeresése: a fal felé mutató simított sebességkomponens nullázása, határozott oldalirányú kitérés
+          let ob = null;
+          for (const o of arenaObstacles) {
+            if (Math.abs(b.pos.x - o.x) <= o.hx + 0.75 && Math.abs(b.pos.z - o.z) <= o.hz + 0.75 && b.pos.y < o.top) { ob = o; break; }
+          }
+          if (ob) {
+            const ex = (b.pos.x - ob.x) / (ob.hx + 0.75), ez = (b.pos.z - ob.z) / (ob.hz + 0.75);
+            const nx = Math.abs(ex) >= Math.abs(ez) ? Math.sign(ex) || 1 : 0, nz = Math.abs(ex) >= Math.abs(ez) ? 0 : Math.sign(ez) || 1;   // kifelé mutató normál
+            const into = b.vmx * -nx + b.vmz * -nz;                                                                                       // a fal felé tartó komponens
+            if (into > 0) { b.vmx += nx * into; b.vmz += nz * into; }
+          } else { b.vmx = 0; b.vmz = 0; }
+          b.strafeDir = -b.strafeDir; b.strafeS = b.strafeDir; b.strafeT = 1.2 + Math.random() * 0.8; b.stuckT = 0;
+          if (grounded && ob && ob.top - GY <= 2.5 && Math.random() < 0.6) jump();                                                       // magas akadálynál nem ugrál feleslegesen
         }
         b.fireCd -= dt; b.reactT -= dt;
         if (b.reactT <= 0 && b.fireCd <= 0 && dist < 40 && hasLOS(b.pos, pl)) {
@@ -4462,8 +4475,8 @@ markStaticBaseline();
         if (duel.shakeT > 0) {                                  // képernyőrázkódás: rövid, gyorsan lecsengő
           duel.shakeT -= dt;
           if (duel.shakeT > 0) {
-            const j = duel.shakeAmp * duel.shakeT / 0.28;
-            camera.rotation.x += (Math.random() - 0.5) * 2 * j; camera.rotation.y += (Math.random() - 0.5) * 2 * j; camera.rotation.z = (Math.random() - 0.5) * 3 * j;
+            const j = duel.shakeAmp * duel.shakeT / 0.14;
+            camera.rotation.x += (Math.random() - 0.5) * 2 * j; camera.rotation.y += (Math.random() - 0.5) * 2 * j; camera.rotation.z = (Math.random() - 0.5) * 1.2 * j;
           }
         }
         p.fireCd -= dt;

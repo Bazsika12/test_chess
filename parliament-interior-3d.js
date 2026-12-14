@@ -141,7 +141,9 @@ function buildParliamentInterior(THREE, ARENA, GY, ARENA_CEIL) {
 
   // 5. 4 DÍSZES GÓTIKUS TÁMPILLÉR (TAKTIKAI FEDEZÉK)
   [[-7.0, -5.2], [7.0, -5.2], [-7.0, 5.2], [7.0, 5.2]].forEach(([px, pz]) => {
-    addSolid(px, pz, 1.7, 1.7, H, matLimestone);
+    // a látható törzs 1,7 széles marad; az ütköző a lábazat szélességéhez (2,05) igazodik, hogy a bot ne lépjen vizuálisan a kőtalapzatba
+    box(1.7, H, 1.7, matLimestone, ax + px, GY + H / 2, az + pz, true);
+    obstacles.push({ x: ax + px, z: az + pz, hx: 2.05 / 2, hz: 2.05 / 2, top: GY + H });
     box(2.05, 1.1, 2.05, matPlinth, ax + px, GY + 0.55, az + pz, false);
     box(2.1, 0.28, 2.1, matGold, ax + px, GY + 1.18, az + pz, false);
     box(2.1, 0.35, 2.1, matGold, ax + px, ARENA_CEIL - 0.4, az + pz, false);
