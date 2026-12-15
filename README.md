@@ -83,6 +83,27 @@ Működés: mindkét belső tér egyszer épül fel induláskor, alapból rejtve
 
 **Perem-hibák (v40):** a `toMenu()` bezárja a nyitott gyalog-átváltoztatás ablakot (`promoMove = null; closePromo();`) és üríti a késleltetett időzítőket (`laterQ.length = 0`), így szünet vagy főmenü után nem ragad a `#promo-screen`. A `pauseGame()` és a `releaseAllInput()` (blur, rejtett lap) a `releaseAds()`-szal elengedi a jobb gombos célzást: az `adsMouse` hamis lesz, párbajban a zoom és a látószög is alaphelyzetbe áll, sakk módban a kamera FOV-ja érintetlen marad.
 
+**Adaptív érzékenység-kalibrátor (v41):** párbajban a játék a lövések tényleges eredményéből finomhangolja az érzékenységet. A kamera utolsó, irányváltás nélküli vízszintes fordulását (`swipeYaw`, 280 ms-os gördülő ablak, egér, érintés és kontroller is) és a bot irányához képesti szögeltérést (`errYaw`) minden lövedék `aimMeta`-ként viszi magával. A lövedék sorsa dönt:
+- **Találat:** `hitStreak++`, `missBias = 0`, az `adaptGain` csökken (`×0,65`, alsó határ 0,25), így a beállt érték stabil marad.
+- **Mellélövés** (fal, akadály vagy lejárat; csak ha `|swipeYaw| ≥ 0,06` és `|errYaw| ≥ 0,065`): alulcélzásnál (a húzás a bot felé tartott, de lemaradt) két egymás utáni eset után, vagy 0,25 rad feletti lemaradásnál az érzékenység +0,06…+0,18-cal nő; túlcélzásnál (áthúzta a célkeresztet) két eset után −0,05…−0,12-vel csökken, mindkettő az `adaptGain`-nel szorozva.
+- **Határok:** érintés `lookSens` 0,55–1,85, egér `lookSens` 0,45–1,45, kontroller `padSens` 0,45–1,50; kerekítés 2 tizedesre, mentés, a Beállítások nyitva tartott ablakának frissítése és a tipp: „Érzékenység finomhangolva: X×”.
+- **Kézi zárolás:** ha a játékos a `set-look` vagy `set-pad` csúszkát elhúzza, a `manualSensLock` igaz lesz (a beállításokkal együtt mentődik), és az automatika nem ír felül; az „Alapértékek” gomb feloldja.
+- **Néma mentés:** a `saveSettings()` a `localStorage` mellett 1 éves, funkcionális `fpsChessSettings` sütibe is ment (`path=/; max-age=31536000; SameSite=Lax`); a `loadSettings()` ebből tölt, ha a `localStorage` üres vagy nem elérhető. Cookie-kérdező ablak nincs; a süti csak a játékbeállításokat tartalmazza, személyes adatot nem.
+
+**Hibakereső napló (v42, `debug-logger.js`):** különálló, opcionális modul (`window.GameDebug`). Az `index.html` egyetlen sorban tölti be (`<script src="debug-logger.js"></script>`); ennek a sornak vagy a fájlnak a törlése után is hibátlanul fut a játék (a `logEvent(type, data)` segédfüggvény `window.GameDebug` nélkül nem csinál semmit). Központi kapcsoló a fájl tetején: `DEBUG_ENABLED`. Funkciók:
+- legfeljebb 2000 bejegyzéses körkörös puffer (időbélyeg, típus, JSON-adat), legfeljebb 1,5 másodpercenként egyszer mentve a `localStorage` `fpsChessDebugLog` kulcsába; újratöltéskor az előző munkamenet naplója betöltődik;
+- induláskor környezet-pillanatkép (képernyő, `devicePixelRatio`, User-Agent, WebGL renderer/GPU), majd minden kezeletlen hiba, `unhandledrejection`, `console.error` és `console.warn` stack trace-szel;
+- bal alsó sarokban `🐞 LOG (n)` gomb (és `F9`): letölti a naplót `fps-sakk-log-YYYY-MM-DD-HHmm.log` néven; a `✕` törli a puffert; kezeletlen hibánál a gomb kerete piros;
+- a gomb láthatósága: `?debug=1` / `?debug=0` (a `localStorage` `fpsChessDebug` kulcsában megjegyezve), alapértelmezetten látható; a naplózás a gomb nélkül is fut.
+**Naplózott események (v42):** a `logEvent(type, data)` hívások a játék kulcspontjain írnak a naplóba.
+- Sakk: `new_game` (oldal, nehézség, beállítás-pillanatkép), `move` (pl. `e4d5`, ütés-jelzéssel), `promo_open`, `promo_choice`, `promo_cancel`.
+- Párbaj: `duel_start` (támadó, védő, helyszín), `shots_summary` (10 lövésenként), `sens_change` (minden érzékenység-változás az `aimCal` állapotával), `duel_end` és `duel_abort` (nyertes, HP, hátralévő idő, lövés/találat/fejlövés/mellé összesítés).
+- Rendszer: `pause`, `resume`, `blur`, `visibility`, `stuck_touch` (az utolsó ujj felengedése után is maradt érintés; csak naplóz), `ads` (jobb gombos célzás ki/be), `frame_stall` (kockánként több mint 0,1 s; szünet, fülváltás után kihagyva, 0,5 s-onként legfeljebb egy).
+
+**Kikapcsolás és eltávolítás:** a napló gombját a `?debug=0` címkapcsoló rejti el (a naplózás ilyenkor is fut, de nem látszik). A naplózás teljesen kikapcsolható, ha a `debug-logger.js` tetején a `DEBUG_ENABLED` értéke `false`. A modul végleges eltávolításához elég törölni az `index.html` egyetlen sorát: `<script src="debug-logger.js"></script>`. Ezután a `debug-logger.js` fájl is törölhető, a játék változatlanul működik.
+
+Az „Alapértékek” gomb az `aimCal` kalibrátor-állapotot is nullázza. Ellenőrzés: `debug_test.js`. Közzétételnél a `debug-logger.js`-nek az `index.html` mellett kell lennie, vagy a `DEBUG_ENABLED` állítható `false`-ra.
+
 ## Kompakt mobil HUD
 Fekvő telefonon (`max-width: 960px` és `max-height: 540px`) és keskeny kijelzőn (`max-width: 760px`) a HUD kisebb és kevesebb helyet takar:
 - **Sakk:** keskeny állapotsáv (`padding: 4px 10px`), a jelmagyarázat rejtett, a gombok kisebbek és áttetszőbbek, az üres veszteség-dobozok (amíg nincs leütött bábu) nem foglalnak helyet. Fekvő telefonon az állapotsáv középen, a veszteség-dobozok két oldalon állnak.
@@ -152,6 +173,9 @@ Minden szereplő (32 karakter) valódi 3D fejet kap (`THREE.Group`, `build3DHead
 - A bástyák és a lovasok fejei a törzs/ló tetején ülnek, nem süllyednek bele.
 - A párbaj-aréna kezdőpontjai előtt szabad a kilátás: a fedezékek nem állnak a játékos és a bot elé.
 - A győzelmi emote-kamera fix magasságban, biztonságos távolságból nézi a győztest, és nem kerül falba vagy akadályba.
+
+## Bábuk (chess-pieces.js, v44)
+A bábuk 3D építése (`buildPieceMesh`, `PIECE_TOPS`, geometria- és anyag-gyorsítótár) külön forrásfájlban van (`chess-pieces.js`, a `scene.js` után töltődik be). A bástya stilizált mozdony: kerekes alváz, ütközők, előrenyúló géptér kéménnyel és fényszóróval, hátul nyitott oldalú vezetőfülke. A fülkeablakban a szereplő 3D feje (vasutas sapkával) kihajol, mindkét tábornál a tábla bal széle (az a-vonal, a néző) felé: a világos mozdony a `+x`, a sötét a `-x` oldali ablakon néz ki; a mozdony az ellenfél térfele felé néz. Méretei: legfeljebb 1,7 széles, 2,65 hosszú és 3,2 magas. A két mozdonyvezető kitalált szereplő (Mozdonyi Jenő, Vasúti Dávid). Ellenőrzés: `loco_test.js`.
 
 ## Szünet-menü (pause-menu.js)
 A szüneteltetés logikája külön forrásfájlban van (`pause-menu.js`, a játék kódjának végén töltődik be).

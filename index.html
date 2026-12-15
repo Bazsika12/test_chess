@@ -332,6 +332,7 @@
     </div>
   </div>
 
+  <script src="debug-logger.js"></script>
   <script>
     (function () {
       'use strict';
@@ -1217,91 +1218,6 @@
       selRing.visible = false;
       scene.add(selRing);
 
-      // ===== BÁBUK =====
-      const geoCache = {};
-      function G(key, fn) { return geoCache[key] || (geoCache[key] = fn()); }
-      const lathe = pts => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), 22);
-      const pieceMats = [
-        new THREE.MeshStandardMaterial({ color: 0xf0903a, roughness: 0.32, metalness: 0.2 }),
-        new THREE.MeshStandardMaterial({ color: 0x238b53, roughness: 0.32, metalness: 0.2 })
-      ];
-      const colliderMat = new THREE.MeshBasicMaterial({ visible: false });
-
-      function buildPieceMesh(type, side, charId) {
-        const g = new THREE.Group();
-        const mat = pieceMats[side];
-        const useHead = charId !== undefined && charId >= 0;
-        // 3D fej a bábu tetején (a régi lapos arcportré helyett); a fej a bábu pozícióját követi
-        const placeHead = (y, s, z) => {
-          const h = build3DHead(charId, side, type);
-          h.position.set(0, y, z || 0);
-          h.scale.setScalar(s);
-          g.add(h);
-          return h;
-        };
-        const add = (geo, x, y, z) => {
-          const m = new THREE.Mesh(geo, mat);
-          m.position.set(x, y, z);
-          m.castShadow = true;
-          g.add(m);
-          return m;
-        };
-        add(G('base', () => lathe([[0, 0], [1.2, 0], [1.2, 0.2], [1.0, 0.32], [1.0, 0.42], [0, 0.42]])), 0, 0, 0);
-        if (type === 1) {
-          add(G('pawnBody', () => lathe([[0, 0.4], [0.7, 0.4], [0.55, 0.8], [0.38, 1.35], [0.52, 1.5], [0, 1.5]])), 0, 0, 0);
-          if (useHead) placeHead(HEAD_FIT[1].y, HEAD_FIT[1].s, HEAD_FIT[1].z); else add(G('sph.5', () => new THREE.SphereGeometry(0.5, 16, 12)), 0, 1.85, 0);
-        } else if (type === 4) {
-          add(G('rookBody', () => lathe([[0, 0.4], [0.82, 0.4], [0.66, 1.2], [0.62, 2.1], [0.86, 2.25], [0.86, 2.7], [0, 2.7]])), 0, 0, 0);
-          const mer = G('merlon', () => new THREE.BoxGeometry(0.38, 0.5, 0.38));
-          [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]].forEach(([x, z]) => add(mer, x, 2.95, z));
-          if (useHead) placeHead(HEAD_FIT[4].y, HEAD_FIT[4].s, HEAD_FIT[4].z);                                 // a törzs tetején (2.7), a párkányok között: pontosan rátámaszkodik
-        } else if (type === 3) {
-          add(G('bishopBody', () => lathe([[0, 0.4], [0.74, 0.4], [0.46, 1.0], [0.38, 2.0], [0.56, 2.15], [0, 2.15]])), 0, 0, 0);
-          if (useHead) { placeHead(HEAD_FIT[3].y, HEAD_FIT[3].s, HEAD_FIT[3].z); add(G('sph.16', () => new THREE.SphereGeometry(0.16, 10, 8)), 0, 3.12, 0); }   // a püspök fejének teteje (3.02) fölötti gomb
-          else {
-            const head = add(G('sph.5', () => new THREE.SphereGeometry(0.5, 16, 12)), 0, 2.7, 0);
-            head.scale.set(1, 1.5, 1);
-            add(G('sph.16', () => new THREE.SphereGeometry(0.16, 10, 8)), 0, 3.55, 0);
-          }
-        } else if (type === 5) {
-          add(G('queenBody', () => lathe([[0, 0.4], [0.86, 0.4], [0.5, 1.2], [0.42, 2.3], [0.72, 2.5], [0.72, 2.7], [0, 2.7]])), 0, 0, 0);
-          if (useHead) placeHead(HEAD_FIT[5].y, HEAD_FIT[5].s, HEAD_FIT[5].z); else add(G('sph.5', () => new THREE.SphereGeometry(0.5, 16, 12)), 0, 3.1, 0);
-          const bead = G('sph.13', () => new THREE.SphereGeometry(0.14, 8, 6));
-          for (let i = 0; i < 7; i++) {
-            const a = (i / 7) * Math.PI * 2;
-            add(bead, Math.cos(a) * 0.62, 2.95, Math.sin(a) * 0.62);
-          }
-          add(G('sph.2', () => new THREE.SphereGeometry(0.2, 10, 8)), 0, 3.7, 0);
-        } else if (type === 6) {
-          if (side === 0) { const bl = add(G('sph.8', () => new THREE.SphereGeometry(0.8, 18, 14)), 0, 1.55, 0.15); bl.scale.set(1, 0.95, 1); }   // a Fidesz király nagy hasa
-          add(G('kingBody', () => lathe([[0, 0.4], [0.9, 0.4], [0.52, 1.3], [0.45, 2.6], [0.74, 2.8], [0.74, 3.0], [0, 3.0]])), 0, 0, 0);
-          if (useHead) placeHead(HEAD_FIT[6].y, HEAD_FIT[6].s, HEAD_FIT[6].z);                                   // a király feje + aranykorona a kereszt helyett
-          else {
-            add(G('crossV', () => new THREE.BoxGeometry(0.28, 1.05, 0.28)), 0, 3.5, 0);
-            add(G('crossH', () => new THREE.BoxGeometry(0.85, 0.28, 0.28)), 0, 3.65, 0);
-          }
-        } else if (type === 2) {
-          add(G('knightBase', () => lathe([[0, 0.4], [0.8, 0.4], [0.6, 0.9], [0, 0.9]])), 0, 0, 0);
-          const neck = add(G('kNeck', () => new THREE.BoxGeometry(0.8, 1.5, 0.7)), 0, 1.6, 0.05);
-          neck.rotation.x = 0.28;
-          add(G('kHead', () => new THREE.BoxGeometry(0.7, 0.62, 1.3)), 0, 2.45, 0.42);
-          add(G('kSnout', () => new THREE.BoxGeometry(0.55, 0.45, 0.55)), 0, 2.28, 1.05);
-          if (useHead) placeHead(HEAD_FIT[2].y, HEAD_FIT[2].s, HEAD_FIT[2].z);                // lovas: a ló fejének (2.76) tetején ül, nem süllyed bele
-          add(G('kEar', () => new THREE.BoxGeometry(0.18, 0.42, 0.2)), -0.40, 2.8, 0.0);   // a fülek a lovasfej mellett, nem a fejbe ágyazva
-          add(G('kEar', () => new THREE.BoxGeometry(0.18, 0.42, 0.2)), 0.40, 2.8, 0.0);
-          const mane = add(G('kMane', () => new THREE.BoxGeometry(0.14, 1.3, 0.34)), 0, 2.1, -0.32);
-          mane.rotation.x = 0.28;
-          g.rotation.y = side === 0 ? Math.PI : 0;                                // a lovak az ellenfél felé néznek
-        }
-        const col = new THREE.Mesh(G('collider', () => new THREE.CylinderGeometry(1.3, 1.3, 3.8, 8)), colliderMat);
-        col.position.y = 1.9;
-        g.add(col);
-        g.userData.collider = col;
-        g.userData.type = type;
-        g.userData.side = side;
-        return g;
-      }
-
       const meshAt = new Array(64).fill(null);
       function sqPos(sq) { return new THREE.Vector3(((sq & 7) - 3.5) * SQ, BOARD_TOP, (3.5 - (sq >> 3)) * SQ); }
       function placePiece(sq, code) {
@@ -1346,6 +1262,158 @@
       }
 
       // A föld alatti aréna a underground-arena.js modulban van (show/hideUndergroundArena).
+
+      const PIECE_TOPS = { 1: 2.4, 2: 3.2, 3: 3.7, 4: 3.2, 5: 3.9, 6: 4.5 };
+      const geoCache = {};
+      function G(key, fn) { return geoCache[key] || (geoCache[key] = fn()); }
+      const lathe = pts => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), 22);
+      const pieceMats = [
+        new THREE.MeshStandardMaterial({ color: 0xf0903a, roughness: 0.32, metalness: 0.2 }),
+        new THREE.MeshStandardMaterial({ color: 0x238b53, roughness: 0.32, metalness: 0.2 })
+      ];
+      const colliderMat = new THREE.MeshBasicMaterial({ visible: false });
+
+      function buildPieceMesh(type, side, charId) {
+        const g = new THREE.Group();
+        const mat = pieceMats[side];
+        const useHead = charId !== undefined && charId >= 0;
+
+        const placeHead = (y, s, z) => {
+          const h = build3DHead(charId, side, type);
+          h.position.set(0, y, z || 0);
+          h.scale.setScalar(s);
+          g.add(h);
+          return h;
+        };
+        const add = (geo, x, y, z) => {
+          const m = new THREE.Mesh(geo, mat);
+          m.position.set(x, y, z);
+          m.castShadow = true;
+          g.add(m);
+          return m;
+        };
+        add(G('base', () => lathe([[0, 0], [1.2, 0], [1.2, 0.2], [1.0, 0.32], [1.0, 0.42], [0, 0.42]])), 0, 0, 0);
+        if (type === 1) {
+          add(G('pawnBody', () => lathe([[0, 0.4], [0.7, 0.4], [0.55, 0.8], [0.38, 1.35], [0.52, 1.5], [0, 1.5]])), 0, 0, 0);
+          if (useHead) placeHead(HEAD_FIT[1].y, HEAD_FIT[1].s, HEAD_FIT[1].z); else add(G('sph.5', () => new THREE.SphereGeometry(0.5, 16, 12)), 0, 1.85, 0);
+        } else if (type === 4) {
+          g.add(buildLocomotive(side, charId, useHead));
+        } else if (type === 3) {
+          add(G('bishopBody', () => lathe([[0, 0.4], [0.74, 0.4], [0.46, 1.0], [0.38, 2.0], [0.56, 2.15], [0, 2.15]])), 0, 0, 0);
+          if (useHead) { placeHead(HEAD_FIT[3].y, HEAD_FIT[3].s, HEAD_FIT[3].z); add(G('sph.16', () => new THREE.SphereGeometry(0.16, 10, 8)), 0, 3.12, 0); }
+          else {
+            const head = add(G('sph.5', () => new THREE.SphereGeometry(0.5, 16, 12)), 0, 2.7, 0);
+            head.scale.set(1, 1.5, 1);
+            add(G('sph.16', () => new THREE.SphereGeometry(0.16, 10, 8)), 0, 3.55, 0);
+          }
+        } else if (type === 5) {
+          add(G('queenBody', () => lathe([[0, 0.4], [0.86, 0.4], [0.5, 1.2], [0.42, 2.3], [0.72, 2.5], [0.72, 2.7], [0, 2.7]])), 0, 0, 0);
+          if (useHead) placeHead(HEAD_FIT[5].y, HEAD_FIT[5].s, HEAD_FIT[5].z); else add(G('sph.5', () => new THREE.SphereGeometry(0.5, 16, 12)), 0, 3.1, 0);
+          const bead = G('sph.13', () => new THREE.SphereGeometry(0.14, 8, 6));
+          for (let i = 0; i < 7; i++) {
+            const a = (i / 7) * Math.PI * 2;
+            add(bead, Math.cos(a) * 0.62, 2.95, Math.sin(a) * 0.62);
+          }
+          add(G('sph.2', () => new THREE.SphereGeometry(0.2, 10, 8)), 0, 3.7, 0);
+        } else if (type === 6) {
+          if (side === 0) { const bl = add(G('sph.8', () => new THREE.SphereGeometry(0.8, 18, 14)), 0, 1.55, 0.15); bl.scale.set(1, 0.95, 1); }
+          add(G('kingBody', () => lathe([[0, 0.4], [0.9, 0.4], [0.52, 1.3], [0.45, 2.6], [0.74, 2.8], [0.74, 3.0], [0, 3.0]])), 0, 0, 0);
+          if (useHead) placeHead(HEAD_FIT[6].y, HEAD_FIT[6].s, HEAD_FIT[6].z);
+          else {
+            add(G('crossV', () => new THREE.BoxGeometry(0.28, 1.05, 0.28)), 0, 3.5, 0);
+            add(G('crossH', () => new THREE.BoxGeometry(0.85, 0.28, 0.28)), 0, 3.65, 0);
+          }
+        } else if (type === 2) {
+          add(G('knightBase', () => lathe([[0, 0.4], [0.8, 0.4], [0.6, 0.9], [0, 0.9]])), 0, 0, 0);
+          const neck = add(G('kNeck', () => new THREE.BoxGeometry(0.8, 1.5, 0.7)), 0, 1.6, 0.05);
+          neck.rotation.x = 0.28;
+          add(G('kHead', () => new THREE.BoxGeometry(0.7, 0.62, 1.3)), 0, 2.45, 0.42);
+          add(G('kSnout', () => new THREE.BoxGeometry(0.55, 0.45, 0.55)), 0, 2.28, 1.05);
+          if (useHead) placeHead(HEAD_FIT[2].y, HEAD_FIT[2].s, HEAD_FIT[2].z);
+          add(G('kEar', () => new THREE.BoxGeometry(0.18, 0.42, 0.2)), -0.40, 2.8, 0.0);
+          add(G('kEar', () => new THREE.BoxGeometry(0.18, 0.42, 0.2)), 0.40, 2.8, 0.0);
+          const mane = add(G('kMane', () => new THREE.BoxGeometry(0.14, 1.3, 0.34)), 0, 2.1, -0.32);
+          mane.rotation.x = 0.28;
+          g.rotation.y = side === 0 ? Math.PI : 0;
+        }
+        const col = new THREE.Mesh(G('collider', () => new THREE.CylinderGeometry(1.3, 1.3, 3.8, 8)), colliderMat);
+        col.position.y = 1.9;
+        g.add(col);
+        g.userData.collider = col;
+        g.userData.type = type;
+        g.userData.side = side;
+        return g;
+      }
+
+      const locoMats = {};
+      function locoMat(key, color, extra) {
+        return locoMats[key] || (locoMats[key] = new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.5, metalness: 0.25 }, extra || {})));
+      }
+      function buildLocomotive(side, charId, useHead) {
+        const loco = new THREE.Group();
+        const body = pieceMats[side];
+        const dark = locoMat('dark', 0x1f2937);
+        const steel = locoMat('steel', 0x94a3b8, { metalness: 0.6, roughness: 0.35 });
+        const wheelMat = locoMat('wheel', 0x111827);
+        const rimMat = locoMat('rim', 0xdc2626);
+        const lamp = locoMat('lamp', 0xfef08a, { emissive: 0xfacc15, emissiveIntensity: 0.9 });
+        const gold = locoMat('gold', 0xfacc15, { metalness: 0.5 });
+        const part = (geo, mat, x, y, z, rx, ry, rz) => {
+          const m = new THREE.Mesh(geo, mat);
+          m.position.set(x, y, z);
+          if (rx || ry || rz) m.rotation.set(rx || 0, ry || 0, rz || 0);
+          m.castShadow = true;
+          loco.add(m);
+          return m;
+        };
+        const box = (w, h, d) => G('lb' + w + '_' + h + '_' + d, () => new THREE.BoxGeometry(w, h, d));
+        const cyl = (rt, rb, h, seg) => G('lc' + rt + '_' + rb + '_' + h + '_' + seg, () => new THREE.CylinderGeometry(rt, rb, h, seg));
+
+        part(box(1.36, 0.24, 2.5), dark, 0, 0.68, 0);
+        [-0.85, -0.25, 0.4, 0.95].forEach(z => {
+          [-1, 1].forEach(s => {
+            part(cyl(0.22, 0.22, 0.12, 16), wheelMat, s * 0.76, 0.62, z, 0, 0, Math.PI / 2);
+            part(cyl(0.1, 0.1, 0.14, 10), rimMat, s * 0.76, 0.62, z, 0, 0, Math.PI / 2);
+          });
+        });
+        [-1, 1].forEach(e => {
+          part(box(1.5, 0.18, 0.12), dark, 0, 0.7, e * 1.14);
+          [-0.45, 0.45].forEach(x => part(cyl(0.08, 0.08, 0.12, 8), steel, x, 0.7, e * 1.25, Math.PI / 2, 0, 0));
+        });
+
+        part(cyl(0.52, 0.52, 1.3, 20), body, 0, 1.32, 0.55, Math.PI / 2, 0, 0);
+        part(cyl(0.54, 0.54, 0.1, 20), dark, 0, 1.32, 1.17, Math.PI / 2, 0, 0);
+        part(cyl(0.54, 0.54, 0.06, 20), steel, 0, 1.32, 0.1, Math.PI / 2, 0, 0);
+        part(cyl(0.54, 0.54, 0.06, 20), steel, 0, 1.32, 0.8, Math.PI / 2, 0, 0);
+        part(cyl(0.12, 0.17, 0.5, 12), dark, 0, 2.1, 0.95);
+        part(cyl(0.2, 0.2, 0.06, 12), dark, 0, 2.38, 0.95);
+        part(G('lsph', () => new THREE.SphereGeometry(0.17, 12, 8)), gold, 0, 1.88, 0.35);
+        part(cyl(0.15, 0.15, 0.1, 12), lamp, 0, 1.55, 1.25, Math.PI / 2, 0, 0);
+        part(cyl(0.19, 0.19, 0.04, 12), steel, 0, 1.55, 1.2, Math.PI / 2, 0, 0);
+
+        part(box(1.5, 0.06, 1.2), dark, 0, 0.83, -0.7);
+        part(box(1.5, 1.8, 0.1), body, 0, 1.7, -1.25);
+        part(box(1.5, 1.8, 0.1), body, 0, 1.7, -0.15);
+        [-1, 1].forEach(s => {
+          [-1.24, -0.16].forEach(z => part(box(0.12, 1.75, 0.12), steel, s * 0.72, 1.675, z));
+          part(box(0.06, 0.7, 1.0), body, s * 0.72, 1.18, -0.7);
+          part(box(0.1, 0.07, 1.1), steel, s * 0.72, 1.55, -0.7);
+        });
+        part(box(1.64, 0.1, 1.26), dark, 0, 2.6, -0.68);
+        part(box(1.3, 0.08, 1.1), body, 0, 2.69, -0.65);
+
+        if (useHead) {
+          const h = build3DHead(charId, side, 4);
+          const lean = side === 0 ? 1 : -1;
+          h.position.set(0.3 * lean, 1.95, -0.7);
+          h.scale.setScalar(0.38);
+          h.rotation.set(0, 1.3 * lean, -0.12 * lean);
+          loco.add(h);
+        }
+        loco.rotation.y = side === 0 ? Math.PI : 0;
+        loco.userData.isLocomotive = true;
+        return loco;
+      }
 
 // Távoli épület: az árnyékvetés ki van kapcsolva (a nap felől nézve az épület árnyéka a játéktértől elfelé esik, nem látszik).
 // A kapcsoló true-ra állításával az épület szerkezeti elemei újra vetnek árnyékot.
@@ -3194,11 +3262,17 @@ markStaticBaseline();
       const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
       // ===== BEÁLLÍTÁSOK (localStorage-ba mentve) =====
+      function logEvent(type, data) { if (window.GameDebug) window.GameDebug.log(type, data); }
       const SETTINGS_KEY = 'fpsChessSettings';
-      const SETTINGS = { volume: 0.8, lookSens: 1.0, padSens: 1.0, deadzone: 0.15, autoAim: true, bgBuilding: 'parliament', quality: 'high' };
+      const SETTINGS = { volume: 0.8, lookSens: 1.0, padSens: 1.0, deadzone: 0.15, autoAim: true, bgBuilding: 'parliament', quality: 'high', manualSensLock: false };
       (function loadSettings() {
         try {
-          const raw = localStorage.getItem(SETTINGS_KEY);
+          let raw = null;
+          try { raw = localStorage.getItem(SETTINGS_KEY); } catch (e) {}
+          if (!raw) {
+            const part = String(document.cookie || '').split('; ').find(c => c.indexOf(SETTINGS_KEY + '=') === 0);
+            if (part) raw = decodeURIComponent(part.slice(SETTINGS_KEY.length + 1));
+          }
           if (!raw) return;
           const s = JSON.parse(raw), num = (v, lo, hi, d) => (typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
           SETTINGS.volume = num(s.volume, 0, 1, SETTINGS.volume);
@@ -3206,11 +3280,16 @@ markStaticBaseline();
           SETTINGS.padSens = num(s.padSens, 0.3, 2, SETTINGS.padSens);
           SETTINGS.deadzone = num(s.deadzone, 0.05, 0.35, SETTINGS.deadzone);
           if (typeof s.autoAim === 'boolean') SETTINGS.autoAim = s.autoAim;
+          if (typeof s.manualSensLock === 'boolean') SETTINGS.manualSensLock = s.manualSensLock;
           if (['parliament', 'school', 'both'].includes(s.bgBuilding)) SETTINGS.bgBuilding = s.bgBuilding;
           if (['low', 'medium', 'high'].indexOf(s.quality) >= 0) SETTINGS.quality = s.quality;
         } catch (e) {}
       })();
-      function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(SETTINGS)); } catch (e) {} }
+      function saveSettings() {
+        const json = JSON.stringify(SETTINGS);
+        try { localStorage.setItem(SETTINGS_KEY, json); } catch (e) {}
+        try { document.cookie = SETTINGS_KEY + '=' + encodeURIComponent(json) + '; path=/; max-age=31536000; SameSite=Lax'; } catch (e) {}
+      }
       // Minőség: árnyékok és részecskék száma
       const PARTICLE_Q = { low: 0.4, medium: 0.7, high: 1 }, SHARD_Q = { low: 0.6, medium: 0.8, high: 1 };
       function applyQuality() {
@@ -3510,6 +3589,7 @@ markStaticBaseline();
       let promoMove = null;
       function openPromo(m) {
         promoMove = m;
+        logEvent('promo_open', { from: sqName(m.from), to: sqName(m.to) });
         game.phase = 'PROMO';
         const side = game.playerSide;
         PROMO_TYPES.forEach(t => {
@@ -3524,12 +3604,14 @@ markStaticBaseline();
       PROMO_TYPES.forEach(t => ui('promo-' + t).addEventListener('click', () => {
         if (game.phase !== 'PROMO' || !promoMove) return;
         const m = Object.assign({}, promoMove, { promoTo: t });
+        logEvent('promo_choice', { piece: PIECE_NAMES[t] });
         promoMove = null; closePromo();
         playMove(m);
       }));
       ui('promo-cancel').addEventListener('click', () => {
         if (game.phase !== 'PROMO') return;
         const from = promoMove ? promoMove.from : -1;
+        logEvent('promo_cancel', { from: from >= 0 ? sqName(from) : null });
         promoMove = null; closePromo(); game.phase = 'IDLE'; updateStatus();
         if (from >= 0) onSquareClick(from);                 // a gyalog újra kijelölve, a lépések kiemelve
       });
@@ -3588,6 +3670,7 @@ markStaticBaseline();
 
       function doMove(m, ns, msg) {
         const s = game.state, mover = s.turn;
+        logEvent('move', { by: mover === game.playerSide ? 'player' : 'bot', move: sqName(m.from) + sqName(m.to) + (m.promoTo ? 'qrbn'[[Q, R, B, N].indexOf(m.promoTo)] || '' : ''), capture: !!m.cap });
         const mesh = meshAt[m.from];
         const from = sqPos(m.from), to = sqPos(m.to);
         let capMesh = null;
@@ -3900,7 +3983,6 @@ markStaticBaseline();
         addTween(dur, u => { mat.opacity = u > 0.8 ? (1 - u) / 0.2 : 1; sp.position.y = y0 + u * 0.5; }, () => releaseBubble(rec));
       }
 
-      const PIECE_TOPS = { 1: 2.4, 2: 3.2, 3: 3.7, 4: 3.2, 5: 3.9, 6: 4.5 };
       // Táblán álló bábu emote-ja: felugró buborék + a típusnak megfelelő kis animáció
       function meshEmote(mesh) {
         if (!mesh || mesh.userData.charId === undefined || mesh.userData.charId < 0) return;
@@ -4133,9 +4215,12 @@ markStaticBaseline();
         camera.position.set(ARENA.x, GY + EYE_HEIGHT, ARENA.z + 12);
         duel.shakeT = 0; camera.rotation.z = 0;
         duel.yaw = 0; duel.pitch = 0; duel.velY = 0; duel.vel.set(0, 0, 0); duel.prev.copy(camera.position);
+        resetSwipe();
         duel.projectiles.forEach(p => scene.remove(p.mesh));
         duel.projectiles.length = 0;
         duel.info = info; duel.phase = 'INTRO'; duel.t = 0; duel.timeLeft = DUEL_TIME; clearFire();
+        duel.stats = { shots: 0, hits: 0, head: 0, miss: 0 };
+        logEvent('duel_start', { kind: info.kind, attacker: (charOf(info.atkId) || { n: '?' }).n + ' / ' + PIECE_NAMES[info.atkCode & 7] + ' / ' + TEAMS[info.atkCode >> 3].name, defender: (charOf(info.defId) || { n: '?' }).n + ' / ' + PIECE_NAMES[info.defCode & 7] + ' / ' + TEAMS[info.defCode >> 3].name, humanAttacks: humanAtk, venue: arenaVenueName(), inputMode, sens: { look: SETTINGS.lookSens, pad: SETTINGS.padSens } });
         rifleView.userData.accent.color.setHex(TEAMS[duel.player.side].hex);
         rifleView.userData.accent.emissive.setHex(TEAMS[duel.player.side].hex);
         weaponGroup.visible = true;
@@ -4160,6 +4245,7 @@ markStaticBaseline();
       }
 
       function endDuel(attackerWon) {
+        logEvent('duel_end', { attackerWon, playerHp: Math.round(duel.player.hp), botHp: Math.round(duel.bot.hp), timeLeft: Math.round(duel.timeLeft * 10) / 10, stats: duel.stats, aimCal: Object.assign({}, aimCal) });
         clearFire();
         resetAds();
         hideUndergroundArena();                              // sakk / főmenü: a csarnok láthatatlan
@@ -4181,12 +4267,12 @@ markStaticBaseline();
         cb(attackerWon);
       }
 
-      function spawnProjectile(origin, dir, side, owner, dmg) {
+      function spawnProjectile(origin, dir, side, owner, dmg, aimMeta) {
         const mesh = new THREE.Mesh(projGeo, projMats[side]);
         mesh.position.copy(origin);
         mesh.quaternion.setFromUnitVectors(UP, dir);
         scene.add(mesh);
-        duel.projectiles.push({ mesh, vel: dir.clone().multiplyScalar(62), owner, dmg, life: 1.6 });
+        duel.projectiles.push({ mesh, vel: dir.clone().multiplyScalar(62), owner, dmg, life: 1.6, aimMeta: aimMeta || null });
       }
 
       let hmTimer = null;
@@ -4248,6 +4334,7 @@ markStaticBaseline();
         const p = duel.player;
         if (p.fireCd > 0) return;
         p.fireCd = p.st.cd;
+        noteShot();
         SND.shoot();
         weaponGroup.position.z = -0.38;
         flashRifle(rifleView);
@@ -4255,7 +4342,14 @@ markStaticBaseline();
         camera.getWorldDirection(dir);
         const o = camera.position.clone().addScaledVector(dir, 0.7);
         o.y -= 0.12;
-        spawnProjectile(o, dir, p.side, 'player', p.st.dmg);
+        const b0 = duel.bot;
+        let meta = null;
+        if (b0 && b0.hp > 0) {
+          const wantYaw = Math.atan2(-(b0.pos.x - camera.position.x), -(b0.pos.z - camera.position.z));
+          const errYaw = Math.atan2(Math.sin(wantYaw - duel.yaw), Math.cos(wantYaw - duel.yaw));
+          meta = { swipeYaw: currentSwipe(), errYaw, inputMode };
+        }
+        spawnProjectile(o, dir, p.side, 'player', p.st.dmg, meta);
       }
 
       // Fedezék keresése: a legközelebbi magas akadály mögötti pont, amely takarja a játékost
@@ -4376,18 +4470,92 @@ markStaticBaseline();
       // Célzási szorzó: ADS (jobb gomb / LT) alatt lassabb a nézés, a pontosabb célzáshoz
       function lookK() { return 1 - 0.55 * (duel.adsK || 0); }
       function releaseAds() {
+        if (duel.adsMouse) logEvent('ads', { on: false, source: 'release' });
         duel.adsMouse = false;
         if (mode === 'DUEL') resetAds();
       }
       function resetAds() { duel.adsMouse = false; duel.adsK = 0; camera.fov = 60; camera.updateProjectionMatrix(); }
 
+      const SWIPE_WINDOW = 0.28;
+      const SENS_LIMITS = { touch: [0.55, 1.85], mouse: [0.45, 1.45], pad: [0.45, 1.5] };
+      const aimCal = { hitStreak: 0, missBias: 0, adaptGain: 1, under: 0, over: 0 };
+      const swipe = { samples: [], base: 0 };
+      function resetSwipe() { swipe.samples.length = 0; swipe.base = duel.yaw; aimCal.under = 0; aimCal.over = 0; }
+      function pruneSwipe() {
+        while (swipe.samples.length && duel.t - swipe.samples[0].t > SWIPE_WINDOW) swipe.samples.shift();
+      }
+      function trackSwipe() {
+        const d = duel.yaw - swipe.base;
+        if (Math.abs(d) < 1e-6) return;
+        pruneSwipe();
+        const last = swipe.samples[swipe.samples.length - 1];
+        if (last && Math.sign(d) !== Math.sign(last.d)) swipe.samples.length = 0;
+        swipe.samples.push({ t: duel.t, d });
+      }
+      function currentSwipe() {
+        pruneSwipe();
+        let sum = 0;
+        for (const s of swipe.samples) sum += s.d;
+        return sum;
+      }
+      function applySensDelta(delta) {
+        if (SETTINGS.manualSensLock) return;
+        const dev = inputMode === 'pad' ? 'pad' : inputMode === 'touch' ? 'touch' : 'mouse';
+        const key = dev === 'pad' ? 'padSens' : 'lookSens';
+        const lim = SENS_LIMITS[dev];
+        const val = Math.round(clamp(SETTINGS[key] + delta, lim[0], lim[1]) * 100) / 100;
+        if (val === SETTINGS[key]) return;
+        logEvent('sens_change', { device: dev, key, from: SETTINGS[key], to: val, delta: Math.round(delta * 1000) / 1000, aimCal: Object.assign({}, aimCal) });
+        SETTINGS[key] = val;
+        saveSettings();
+        if (!ui('settings-screen').classList.contains('hidden')) syncSettingsUI();
+        setHint('Érzékenység finomhangolva: ' + val.toFixed(2) + '×');
+      }
+      function aimHit() {
+        aimCal.hitStreak++;
+        aimCal.missBias = 0;
+        aimCal.under = 0; aimCal.over = 0;
+        aimCal.adaptGain = Math.max(0.25, aimCal.adaptGain * 0.65);
+      }
+      function aimMiss(meta) {
+        if (SETTINGS.manualSensLock) return;
+        const sw = Math.abs(meta.swipeYaw), er = Math.abs(meta.errYaw);
+        if (sw < 0.06 || er < 0.065) return;
+        aimCal.hitStreak = 0;
+        if (Math.sign(meta.errYaw) === Math.sign(meta.swipeYaw)) {
+          const ratio = clamp((sw + er) / sw, 1.08, 1.55);
+          aimCal.missBias = aimCal.missBias === 0 ? ratio - 1 : aimCal.missBias * 0.6 + (ratio - 1) * 0.4;
+          aimCal.under++; aimCal.over = 0;
+          if (aimCal.under >= 2 || er > 0.25) {
+            applySensDelta(clamp(0.06 + aimCal.missBias * 0.2, 0.06, 0.18) * aimCal.adaptGain);
+            aimCal.under = 0;
+          }
+        } else if (Math.sign(meta.errYaw) === -Math.sign(meta.swipeYaw) && sw > er) {
+          aimCal.over++; aimCal.under = 0;
+          if (aimCal.over >= 2) {
+            applySensDelta(-clamp(0.05 + 0.07 * (er / sw), 0.05, 0.12) * aimCal.adaptGain);
+            aimCal.over = 0;
+          }
+        }
+      }
+      function noteShot() {
+        if (!duel.stats) return;
+        duel.stats.shots++;
+        if (duel.stats.shots % 10 === 0) logEvent('shots_summary', Object.assign({ inputMode }, duel.stats));
+      }
+      function noteResult(kind) {
+        if (!duel.stats) return;
+        if (kind === 'head') { duel.stats.hits++; duel.stats.head++; }
+        else if (kind === 'hit') duel.stats.hits++;
+        else duel.stats.miss++;
+      }
       function updateProjectiles(dt) {
         const p0 = duel.player, b0 = duel.bot;
         for (let i = duel.projectiles.length - 1; i >= 0; i--) {
           const p = duel.projectiles[i];
           p.life -= dt;
           const steps = Math.max(1, Math.ceil(p.vel.length() * dt / 0.5)), sd = dt / steps;
-          let hit = false;
+          let hit = false, hitBot = false;
           for (let s = 0; s < steps && !hit; s++) {
             const pp = p.mesh.position;
             const prev = pp.clone();
@@ -4412,10 +4580,12 @@ markStaticBaseline();
               const tH = segSphereHit(prev, pp, hc, HEADSHOT.radius);
               const tB = segCylHit(prev, pp, b0.pos.x, b0.pos.z, 0.6, b0.pos.y, b0.pos.y + 1.95);
               // a fej a törzs előtt van: ha a fejgömböt eltalálja (vagy a pálya a fejen megy át), az fejlövés
-              if (tH >= 0 || (tB >= 0 && lineNearPoint(prev, p.vel, hc, HEADSHOT.radius))) { hit = true; hitFighter(b0, p.dmg, true, lerpV(prev, pp, tH >= 0 ? tH : tB)); }
-              else if (tB >= 0) { hit = true; hitFighter(b0, p.dmg, false, lerpV(prev, pp, tB)); }
+              if (tH >= 0 || (tB >= 0 && lineNearPoint(prev, p.vel, hc, HEADSHOT.radius))) { hit = true; hitBot = true; if (p.owner === 'player') noteResult('head'); hitFighter(b0, p.dmg, true, lerpV(prev, pp, tH >= 0 ? tH : tB)); }
+              else if (tB >= 0) { hit = true; hitBot = true; if (p.owner === 'player') noteResult('hit'); hitFighter(b0, p.dmg, false, lerpV(prev, pp, tB)); }
             }
           }
+          if (p.owner === 'player' && (hit || p.life <= 0) && !hitBot) noteResult('miss');
+          if (p.owner === 'player' && p.aimMeta && (hit || p.life <= 0)) { if (hitBot) aimHit(); else aimMiss(p.aimMeta); }
           if (hit || p.life <= 0) { scene.remove(p.mesh); duel.projectiles.splice(i, 1); }
         }
       }
@@ -4489,9 +4659,11 @@ markStaticBaseline();
           if (gp) { duel.yaw -= gp.ax * 2.6 * SETTINGS.padSens * lookK() * dt; duel.pitch = clamp(duel.pitch - gp.ay * 2.0 * SETTINGS.padSens * lookK() * dt, -1.25, 1.25); manual += Math.abs(gp.ax) + Math.abs(gp.ay); }
           if (keys.ArrowLeft) { duel.yaw += 2.4 * dt; manual++; }
           if (keys.ArrowRight) { duel.yaw -= 2.4 * dt; manual++; }
+          trackSwipe();
           if (gp && gp.jump && camera.position.y <= GY + EYE_HEIGHT + 0.01) { duel.velY = 7.6; SND.jump(); IM.consumeJump(); }
           if (inputMode === 'pad' && SETTINGS.autoAim) IM.autoAim(dt, manual);
         }
+        swipe.base = duel.yaw;
         camera.rotation.y = duel.yaw;
         camera.rotation.x = duel.pitch;
         camera.rotation.z = 0;
@@ -4714,7 +4886,8 @@ markStaticBaseline();
             }, TOUCH_HOLD_MS);
             touchIds.set(pid, rec);
           } else if (e.button === 2) {
-            setInputMode('mouse'); duel.adsMouse = true;                             // jobb gomb: célzás (ADS), nem lövés
+            setInputMode('mouse'); if (!duel.adsMouse) logEvent('ads', { on: true });
+            duel.adsMouse = true;
           } else if (e.button === 0) {
             setInputMode('mouse'); fireSrc.mouse = true; syncFire();
             if (!locked) { lockPointer(); ptr.down = true; ptr.x = e.clientX; ptr.y = e.clientY; }
@@ -4763,7 +4936,10 @@ markStaticBaseline();
               tt.moved < TOUCH_TAP_PX && performance.now() - tt.t0 < TOUCH_HOLD_MS) playerFire();
         }
         if (e.pointerType !== 'touch' && e.button === 0 && fireSrc.mouse) { fireSrc.mouse = false; syncFire(); }
-        if (e.pointerType !== 'touch' && (e.button === 2 || e.type === 'pointercancel')) duel.adsMouse = false;
+        if (e.pointerType !== 'touch' && (e.button === 2 || e.type === 'pointercancel')) {
+          if (duel.adsMouse) logEvent('ads', { on: false, source: e.type });
+          duel.adsMouse = false;
+        }
         if (mode !== 'DUEL' && ptr.down && e.pointerId === ptr.id) {
           ptr.down = false; ptr.id = null;
           if (e.type === 'pointerup' && mode === 'CHESS' && ptr.moved <= 8 && ptr.button === 0) pickAt(e.clientX, e.clientY);
@@ -4823,8 +4999,18 @@ markStaticBaseline();
         resetChessGestures();
         clearTouchControls();
       }
-      window.addEventListener('blur', releaseAllInput);
-      document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAllInput(); });
+      window.addEventListener('blur', () => { logEvent('blur', { mode, touches: touchIds.size, ads: !!duel.adsMouse }); stallSkip = true; releaseAllInput(); });
+      document.addEventListener('visibilitychange', () => {
+        logEvent('visibility', { hidden: !!document.hidden, mode });
+        stallSkip = true;
+        if (document.hidden) releaseAllInput();
+      });
+      function checkStuckTouches(ev) {
+        const left = ev.touches ? ev.touches.length : -1;
+        if (left === 0 && touchIds.size > 0) logEvent('stuck_touch', { remaining: touchIds.size, mode, type: ev.type });
+      }
+      window.addEventListener('touchend', checkStuckTouches);
+      window.addEventListener('touchcancel', checkStuckTouches);
 
       // Érintős joystick és gombok
       const joyZone = ui('joystick-zone'), joyKnob = ui('joystick-knob');
@@ -4873,6 +5059,7 @@ markStaticBaseline();
         resetChessGestures();
         clearBubbles();
         game.playerSide = game.menuSide;
+        logEvent('new_game', { side: game.playerSide === 0 ? 'white' : 'black', difficulty: game.diff, settings: Object.assign({}, SETTINGS) });
         game.state = startState();
         game.ids = initIds();
         game.captured = [[], []];
@@ -4930,14 +5117,15 @@ markStaticBaseline();
       function applyVolume() { if (master) master.gain.value = soundOn ? SETTINGS.volume : 0; }
       ui('set-volume').addEventListener('input', e => { SETTINGS.volume = clamp(+e.target.value / 100, 0, 1); ui('set-volume-val').textContent = Math.round(SETTINGS.volume * 100) + '%'; applyVolume(); saveSettings(); });
       ui('set-volume').addEventListener('change', () => { getAudio(); applyVolume(); SND.tick(); });
-      ui('set-look').addEventListener('input', e => { SETTINGS.lookSens = clamp(+e.target.value / 100, 0.3, 2); ui('set-look-val').textContent = SETTINGS.lookSens.toFixed(2) + '×'; saveSettings(); });
-      ui('set-pad').addEventListener('input', e => { SETTINGS.padSens = clamp(+e.target.value / 100, 0.3, 2); ui('set-pad-val').textContent = SETTINGS.padSens.toFixed(2) + '×'; saveSettings(); });
+      ui('set-look').addEventListener('input', e => { SETTINGS.manualSensLock = true; SETTINGS.lookSens = clamp(+e.target.value / 100, 0.3, 2); ui('set-look-val').textContent = SETTINGS.lookSens.toFixed(2) + '×'; saveSettings(); });
+      ui('set-pad').addEventListener('input', e => { SETTINGS.manualSensLock = true; SETTINGS.padSens = clamp(+e.target.value / 100, 0.3, 2); ui('set-pad-val').textContent = SETTINGS.padSens.toFixed(2) + '×'; saveSettings(); });
       ui('set-deadzone').addEventListener('input', e => { SETTINGS.deadzone = clamp(+e.target.value / 100, 0.05, 0.35); ui('set-deadzone-val').textContent = Math.round(SETTINGS.deadzone * 100) + '%'; saveSettings(); });
       ui('set-autoaim').addEventListener('click', () => { SETTINGS.autoAim = !SETTINGS.autoAim; syncSettingsUI(); saveSettings(); });
       ui('set-building').addEventListener('change', e => { SETTINGS.bgBuilding = ['parliament', 'school', 'both'].includes(e.target.value) ? e.target.value : 'parliament'; applyBuilding(); saveSettings(); });
       ui('set-quality').addEventListener('change', e => { SETTINGS.quality = ['low', 'medium', 'high'].indexOf(e.target.value) >= 0 ? e.target.value : 'high'; applyQuality(); saveSettings(); });
       ui('btn-settings-reset').addEventListener('click', () => {
-        Object.assign(SETTINGS, { volume: 0.8, lookSens: 1.0, padSens: 1.0, deadzone: 0.15, autoAim: true, bgBuilding: 'parliament', quality: 'high' });
+        Object.assign(SETTINGS, { volume: 0.8, lookSens: 1.0, padSens: 1.0, deadzone: 0.15, autoAim: true, bgBuilding: 'parliament', quality: 'high', manualSensLock: false });
+        Object.assign(aimCal, { hitStreak: 0, missBias: 0, adaptGain: 1, under: 0, over: 0 });
         applyVolume(); applyQuality(); applyBuilding(); syncSettingsUI(); saveSettings();
       });
       ui('btn-settings-close').addEventListener('click', closeSettings);
@@ -4950,8 +5138,16 @@ markStaticBaseline();
       game.ids = initIds();
       syncPieces(game.state);
       let lastTime = performance.now();
+      let stallSkip = false;
+      let lastStallLog = -1e9;
       function animate(now) {
         requestAnimationFrame(animate);
+        const rawDt = (now - lastTime) / 1000;
+        if (rawDt > 0.1 && !gamePaused && !stallSkip && !document.hidden && now - lastStallLog > 500) {
+          lastStallLog = now;
+          logEvent('frame_stall', { ms: Math.round(rawDt * 1000), mode, phase: mode === 'DUEL' ? duel.phase : game.phase });
+        }
+        stallSkip = false;
         const dt = gamePaused ? 0 : Math.min(0.05, (now - lastTime) / 1000);   // szünetben dt = 0
         lastTime = now;
         IM.frame(dt);                                                           // kontroller minden képkockában (szünetben is: Start/A folytat)
@@ -4978,6 +5174,7 @@ markStaticBaseline();
 // A Folytatás / ESC / P / Start újbóli megnyomására a játék azonnal folytatódik, és párbajban visszakéri a PointerLock-ot.
       function clearPause() { gamePaused = false; ui('pause-screen').classList.add('hidden'); closeSettings(); }
       function abortDuel() {                                    // párbaj megszakítása (Főmenü) – onEnd nélkül
+        logEvent('duel_abort', { playerHp: duel.player ? Math.round(duel.player.hp) : null, botHp: duel.bot ? Math.round(duel.bot.hp) : null, timeLeft: Math.round(duel.timeLeft * 10) / 10, stats: duel.stats || null, aimCal: Object.assign({}, aimCal) });
         clearFire();
         resetAds();
         hideUndergroundArena();                                   // a csarnok elrejtése + a napfény visszaállítása
@@ -4995,6 +5192,7 @@ markStaticBaseline();
       function pauseGame() {
         if (gamePaused || (mode !== 'CHESS' && mode !== 'DUEL')) return;
         gamePaused = true;
+        logEvent('pause', { mode });
         releaseAds();
         resetChessGestures();
         try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (err) {}   // Space/Enter ne nyomjon meg gombot
@@ -5009,6 +5207,8 @@ markStaticBaseline();
       function resumeGame() {
         if (!gamePaused) return;
         gamePaused = false;
+        stallSkip = true;
+        logEvent('resume', { mode });
         ui('pause-screen').classList.add('hidden');
         try { if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); } catch (err) {}
         if (mode === 'DUEL' && !touchDevice && inputMode !== 'pad') lockPointer();          // a #lock-hint-et csak a pointerlockchange kezeli

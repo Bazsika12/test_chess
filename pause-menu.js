@@ -4,6 +4,7 @@
 // A Folytatás / ESC / P / Start újbóli megnyomására a játék azonnal folytatódik, és párbajban visszakéri a PointerLock-ot.
       function clearPause() { gamePaused = false; ui('pause-screen').classList.add('hidden'); closeSettings(); }
       function abortDuel() {                                    // párbaj megszakítása (Főmenü) – onEnd nélkül
+        logEvent('duel_abort', { playerHp: duel.player ? Math.round(duel.player.hp) : null, botHp: duel.bot ? Math.round(duel.bot.hp) : null, timeLeft: Math.round(duel.timeLeft * 10) / 10, stats: duel.stats || null, aimCal: Object.assign({}, aimCal) });
         clearFire();
         resetAds();
         hideUndergroundArena();                                   // a csarnok elrejtése + a napfény visszaállítása
@@ -21,6 +22,7 @@
       function pauseGame() {
         if (gamePaused || (mode !== 'CHESS' && mode !== 'DUEL')) return;
         gamePaused = true;
+        logEvent('pause', { mode });
         releaseAds();
         resetChessGestures();
         try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (err) {}   // Space/Enter ne nyomjon meg gombot
@@ -35,6 +37,8 @@
       function resumeGame() {
         if (!gamePaused) return;
         gamePaused = false;
+        stallSkip = true;
+        logEvent('resume', { mode });
         ui('pause-screen').classList.add('hidden');
         try { if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); } catch (err) {}
         if (mode === 'DUEL' && !touchDevice && inputMode !== 'pad') lockPointer();          // a #lock-hint-et csak a pointerlockchange kezeli
