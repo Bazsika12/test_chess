@@ -3264,7 +3264,7 @@ markStaticBaseline();
       // ===== BEÁLLÍTÁSOK (localStorage-ba mentve) =====
       function logEvent(type, data) { if (window.GameDebug) window.GameDebug.log(type, data); }
       const SETTINGS_KEY = 'fpsChessSettings';
-      const SETTINGS = { volume: 0.8, lookSens: 1.0, padSens: 1.0, deadzone: 0.15, autoAim: true, bgBuilding: 'parliament', quality: 'high', manualSensLock: false };
+      const SETTINGS = { volume: 0.8, lookSens: 1.0, touchSens: 1.0, padSens: 1.0, deadzone: 0.15, autoAim: true, bgBuilding: 'parliament', quality: 'high', manualSensLock: false };
       (function loadSettings() {
         try {
           let raw = null;
@@ -3277,6 +3277,7 @@ markStaticBaseline();
           const s = JSON.parse(raw), num = (v, lo, hi, d) => (typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
           SETTINGS.volume = num(s.volume, 0, 1, SETTINGS.volume);
           SETTINGS.lookSens = num(s.lookSens, 0.3, 2, SETTINGS.lookSens);
+          SETTINGS.touchSens = num(s.touchSens, 0.3, 2, SETTINGS.touchSens);
           SETTINGS.padSens = num(s.padSens, 0.3, 2, SETTINGS.padSens);
           SETTINGS.deadzone = num(s.deadzone, 0.05, 0.35, SETTINGS.deadzone);
           if (typeof s.autoAim === 'boolean') SETTINGS.autoAim = s.autoAim;
@@ -4185,6 +4186,7 @@ markStaticBaseline();
       }
 
       function startDuel(info) {
+        aimCal.lastAdjustT = -10;
         clearPause();
         resetChessGestures();
         clearBubbles();
@@ -4220,7 +4222,7 @@ markStaticBaseline();
         duel.projectiles.length = 0;
         duel.info = info; duel.phase = 'INTRO'; duel.t = 0; duel.timeLeft = DUEL_TIME; clearFire();
         duel.stats = { shots: 0, hits: 0, head: 0, miss: 0 };
-        logEvent('duel_start', { kind: info.kind, attacker: (charOf(info.atkId) || { n: '?' }).n + ' / ' + PIECE_NAMES[info.atkCode & 7] + ' / ' + TEAMS[info.atkCode >> 3].name, defender: (charOf(info.defId) || { n: '?' }).n + ' / ' + PIECE_NAMES[info.defCode & 7] + ' / ' + TEAMS[info.defCode >> 3].name, humanAttacks: humanAtk, venue: arenaVenueName(), inputMode, sens: { look: SETTINGS.lookSens, pad: SETTINGS.padSens } });
+        logEvent('duel_start', { kind: info.kind, attacker: (charOf(info.atkId) || { n: '?' }).n + ' / ' + PIECE_NAMES[info.atkCode & 7] + ' / ' + TEAMS[info.atkCode >> 3].name, defender: (charOf(info.defId) || { n: '?' }).n + ' / ' + PIECE_NAMES[info.defCode & 7] + ' / ' + TEAMS[info.defCode >> 3].name, humanAttacks: humanAtk, venue: arenaVenueName(), inputMode, sens: { look: SETTINGS.lookSens, touch: SETTINGS.touchSens, pad: SETTINGS.padSens } });
         rifleView.userData.accent.color.setHex(TEAMS[duel.player.side].hex);
         rifleView.userData.accent.emissive.setHex(TEAMS[duel.player.side].hex);
         weaponGroup.visible = true;
@@ -4344,10 +4346,10 @@ markStaticBaseline();
         o.y -= 0.12;
         const b0 = duel.bot;
         let meta = null;
-        if (b0 && b0.hp > 0) {
+        if (b0 && b0.hp > 0 && !keys.ArrowLeft && !keys.ArrowRight) {
           const wantYaw = Math.atan2(-(b0.pos.x - camera.position.x), -(b0.pos.z - camera.position.z));
           const errYaw = Math.atan2(Math.sin(wantYaw - duel.yaw), Math.cos(wantYaw - duel.yaw));
-          meta = { swipeYaw: currentSwipe(), errYaw, inputMode };
+          meta = { swipeYaw: currentSwipe(), errYaw, inputMode, swipeId: swipe.id };
         }
         spawnProjectile(o, dir, p.side, 'player', p.st.dmg, meta);
       }
@@ -4478,9 +4480,9 @@ markStaticBaseline();
 
       const SWIPE_WINDOW = 0.28;
       const SENS_LIMITS = { touch: [0.55, 1.85], mouse: [0.45, 1.45], pad: [0.45, 1.5] };
-      const aimCal = { hitStreak: 0, missBias: 0, adaptGain: 1, under: 0, over: 0 };
-      const swipe = { samples: [], base: 0 };
-      function resetSwipe() { swipe.samples.length = 0; swipe.base = duel.yaw; aimCal.under = 0; aimCal.over = 0; }
+      const aimCal = { hitStreak: 0, missBias: 0, adaptGain: 1, under: 0, over: 0, lastSwipeId: -1, lastAdjustT: -10, osc: 0, lastMissDir: 0 };
+      const swipe = { samples: [], base: 0, id: 0 };
+      function resetSwipe() { swipe.id++; swipe.samples.length = 0; swipe.base = duel.yaw; aimCal.under = 0; aimCal.over = 0; aimCal.osc = 0; aimCal.lastMissDir = 0; }
       function pruneSwipe() {
         while (swipe.samples.length && duel.t - swipe.samples[0].t > SWIPE_WINDOW) swipe.samples.shift();
       }
@@ -4489,7 +4491,7 @@ markStaticBaseline();
         if (Math.abs(d) < 1e-6) return;
         pruneSwipe();
         const last = swipe.samples[swipe.samples.length - 1];
-        if (last && Math.sign(d) !== Math.sign(last.d)) swipe.samples.length = 0;
+        if (last && Math.sign(d) !== Math.sign(last.d)) { swipe.samples.length = 0; swipe.id++; }
         swipe.samples.push({ t: duel.t, d });
       }
       function currentSwipe() {
@@ -4498,42 +4500,59 @@ markStaticBaseline();
         for (const s of swipe.samples) sum += s.d;
         return sum;
       }
-      function applySensDelta(delta) {
+      function applySensDelta(delta, reason) {
         if (SETTINGS.manualSensLock) return;
+        if (duel.t - aimCal.lastAdjustT < 1.5) return;
         const dev = inputMode === 'pad' ? 'pad' : inputMode === 'touch' ? 'touch' : 'mouse';
-        const key = dev === 'pad' ? 'padSens' : 'lookSens';
+        const key = dev === 'pad' ? 'padSens' : dev === 'touch' ? 'touchSens' : 'lookSens';
         const lim = SENS_LIMITS[dev];
         const val = Math.round(clamp(SETTINGS[key] + delta, lim[0], lim[1]) * 100) / 100;
         if (val === SETTINGS[key]) return;
-        logEvent('sens_change', { device: dev, key, from: SETTINGS[key], to: val, delta: Math.round(delta * 1000) / 1000, aimCal: Object.assign({}, aimCal) });
+        logEvent('sens_change', { device: dev, key, from: SETTINGS[key], to: val, delta: Math.round(delta * 1000) / 1000, reason, aimCal: Object.assign({}, aimCal) });
         SETTINGS[key] = val;
+        aimCal.lastAdjustT = duel.t;
         saveSettings();
         if (!ui('settings-screen').classList.contains('hidden')) syncSettingsUI();
         setHint('Érzékenység finomhangolva: ' + val.toFixed(2) + '×');
       }
       function aimHit() {
+        if (SETTINGS.manualSensLock) return;
         aimCal.hitStreak++;
         aimCal.missBias = 0;
-        aimCal.under = 0; aimCal.over = 0;
+        aimCal.under = 0; aimCal.over = 0; aimCal.osc = 0; aimCal.lastMissDir = 0;
         aimCal.adaptGain = Math.max(0.25, aimCal.adaptGain * 0.65);
       }
       function aimMiss(meta) {
         if (SETTINGS.manualSensLock) return;
         const sw = Math.abs(meta.swipeYaw), er = Math.abs(meta.errYaw);
         if (sw < 0.06 || er < 0.065) return;
+        if (meta.swipeId === aimCal.lastSwipeId) return;
+        aimCal.lastSwipeId = meta.swipeId;
         aimCal.hitStreak = 0;
-        if (Math.sign(meta.errYaw) === Math.sign(meta.swipeYaw)) {
+        const underShot = Math.sign(meta.errYaw) === Math.sign(meta.swipeYaw);
+        const overShot = Math.sign(meta.errYaw) === -Math.sign(meta.swipeYaw) && sw > er;
+        const dir = underShot ? 1 : overShot ? -1 : 0;
+        if (dir !== 0) {
+          aimCal.osc = aimCal.lastMissDir !== 0 && dir !== aimCal.lastMissDir ? aimCal.osc + 1 : 0;
+          aimCal.lastMissDir = dir;
+          if (aimCal.osc >= 3) {
+            applySensDelta(-0.06 * aimCal.adaptGain, 'oscillation');
+            aimCal.osc = 0; aimCal.under = 0; aimCal.over = 0;
+            return;
+          }
+        }
+        if (underShot) {
           const ratio = clamp((sw + er) / sw, 1.08, 1.55);
           aimCal.missBias = aimCal.missBias === 0 ? ratio - 1 : aimCal.missBias * 0.6 + (ratio - 1) * 0.4;
           aimCal.under++; aimCal.over = 0;
           if (aimCal.under >= 2 || er > 0.25) {
-            applySensDelta(clamp(0.06 + aimCal.missBias * 0.2, 0.06, 0.18) * aimCal.adaptGain);
+            applySensDelta(clamp(0.06 + aimCal.missBias * 0.2, 0.06, 0.18) * aimCal.adaptGain, 'under');
             aimCal.under = 0;
           }
-        } else if (Math.sign(meta.errYaw) === -Math.sign(meta.swipeYaw) && sw > er) {
+        } else if (overShot) {
           aimCal.over++; aimCal.under = 0;
           if (aimCal.over >= 2) {
-            applySensDelta(-clamp(0.05 + 0.07 * (er / sw), 0.05, 0.12) * aimCal.adaptGain);
+            applySensDelta(-clamp(0.05 + 0.07 * (er / sw), 0.05, 0.12) * aimCal.adaptGain, 'over');
             aimCal.over = 0;
           }
         }
@@ -4657,8 +4676,10 @@ markStaticBaseline();
         if (canMove) {
           let manual = 0;
           if (gp) { duel.yaw -= gp.ax * 2.6 * SETTINGS.padSens * lookK() * dt; duel.pitch = clamp(duel.pitch - gp.ay * 2.0 * SETTINGS.padSens * lookK() * dt, -1.25, 1.25); manual += Math.abs(gp.ax) + Math.abs(gp.ay); }
+          const yawBeforeKeys = duel.yaw;
           if (keys.ArrowLeft) { duel.yaw += 2.4 * dt; manual++; }
           if (keys.ArrowRight) { duel.yaw -= 2.4 * dt; manual++; }
+          swipe.base += duel.yaw - yawBeforeKeys;
           trackSwipe();
           if (gp && gp.jump && camera.position.y <= GY + EYE_HEIGHT + 0.01) { duel.velY = 7.6; SND.jump(); IM.consumeJump(); }
           if (inputMode === 'pad' && SETTINGS.autoAim) IM.autoAim(dt, manual);
@@ -4907,8 +4928,8 @@ markStaticBaseline();
             const t = touchIds.get(e.pointerId);
             if (t) {
               t.moved += Math.hypot(e.clientX - t.x, e.clientY - t.y);
-              duel.yaw -= (e.clientX - t.x) * 0.005 * SETTINGS.lookSens;
-              duel.pitch = clamp(duel.pitch - (e.clientY - t.y) * 0.005 * SETTINGS.lookSens, -1.2, 1.2);
+              duel.yaw -= (e.clientX - t.x) * 0.005 * SETTINGS.touchSens;
+              duel.pitch = clamp(duel.pitch - (e.clientY - t.y) * 0.005 * SETTINGS.touchSens, -1.2, 1.2);
               t.x = e.clientX; t.y = e.clientY;
             }
           } else if (locked) {
@@ -5105,7 +5126,8 @@ markStaticBaseline();
       function closeSettings() { ui('settings-screen').classList.add('hidden'); }
       function syncSettingsUI() {
         ui('set-volume').value = Math.round(SETTINGS.volume * 100); ui('set-volume-val').textContent = Math.round(SETTINGS.volume * 100) + '%';
-        ui('set-look').value = Math.round(SETTINGS.lookSens * 100); ui('set-look-val').textContent = SETTINGS.lookSens.toFixed(2) + '×';
+        const lookKey = touchDevice ? 'touchSens' : 'lookSens';
+        ui('set-look').value = Math.round(SETTINGS[lookKey] * 100); ui('set-look-val').textContent = SETTINGS[lookKey].toFixed(2) + '×';
         ui('set-pad').value = Math.round(SETTINGS.padSens * 100); ui('set-pad-val').textContent = SETTINGS.padSens.toFixed(2) + '×';
         ui('set-deadzone').value = Math.round(SETTINGS.deadzone * 100); ui('set-deadzone-val').textContent = Math.round(SETTINGS.deadzone * 100) + '%';
         ui('set-autoaim').textContent = SETTINGS.autoAim ? 'BE' : 'KI';
@@ -5117,15 +5139,15 @@ markStaticBaseline();
       function applyVolume() { if (master) master.gain.value = soundOn ? SETTINGS.volume : 0; }
       ui('set-volume').addEventListener('input', e => { SETTINGS.volume = clamp(+e.target.value / 100, 0, 1); ui('set-volume-val').textContent = Math.round(SETTINGS.volume * 100) + '%'; applyVolume(); saveSettings(); });
       ui('set-volume').addEventListener('change', () => { getAudio(); applyVolume(); SND.tick(); });
-      ui('set-look').addEventListener('input', e => { SETTINGS.manualSensLock = true; SETTINGS.lookSens = clamp(+e.target.value / 100, 0.3, 2); ui('set-look-val').textContent = SETTINGS.lookSens.toFixed(2) + '×'; saveSettings(); });
+      ui('set-look').addEventListener('input', e => { SETTINGS.manualSensLock = true; const lookKey = touchDevice ? 'touchSens' : 'lookSens'; SETTINGS[lookKey] = clamp(+e.target.value / 100, 0.3, 2); ui('set-look-val').textContent = SETTINGS[lookKey].toFixed(2) + '×'; saveSettings(); });
       ui('set-pad').addEventListener('input', e => { SETTINGS.manualSensLock = true; SETTINGS.padSens = clamp(+e.target.value / 100, 0.3, 2); ui('set-pad-val').textContent = SETTINGS.padSens.toFixed(2) + '×'; saveSettings(); });
       ui('set-deadzone').addEventListener('input', e => { SETTINGS.deadzone = clamp(+e.target.value / 100, 0.05, 0.35); ui('set-deadzone-val').textContent = Math.round(SETTINGS.deadzone * 100) + '%'; saveSettings(); });
       ui('set-autoaim').addEventListener('click', () => { SETTINGS.autoAim = !SETTINGS.autoAim; syncSettingsUI(); saveSettings(); });
       ui('set-building').addEventListener('change', e => { SETTINGS.bgBuilding = ['parliament', 'school', 'both'].includes(e.target.value) ? e.target.value : 'parliament'; applyBuilding(); saveSettings(); });
       ui('set-quality').addEventListener('change', e => { SETTINGS.quality = ['low', 'medium', 'high'].indexOf(e.target.value) >= 0 ? e.target.value : 'high'; applyQuality(); saveSettings(); });
       ui('btn-settings-reset').addEventListener('click', () => {
-        Object.assign(SETTINGS, { volume: 0.8, lookSens: 1.0, padSens: 1.0, deadzone: 0.15, autoAim: true, bgBuilding: 'parliament', quality: 'high', manualSensLock: false });
-        Object.assign(aimCal, { hitStreak: 0, missBias: 0, adaptGain: 1, under: 0, over: 0 });
+        Object.assign(SETTINGS, { volume: 0.8, lookSens: 1.0, touchSens: 1.0, padSens: 1.0, deadzone: 0.15, autoAim: true, bgBuilding: 'parliament', quality: 'high', manualSensLock: false });
+        Object.assign(aimCal, { hitStreak: 0, missBias: 0, adaptGain: 1, under: 0, over: 0, lastSwipeId: -1, lastAdjustT: -10, osc: 0, lastMissDir: 0 });
         applyVolume(); applyQuality(); applyBuilding(); syncSettingsUI(); saveSettings();
       });
       ui('btn-settings-close').addEventListener('click', closeSettings);

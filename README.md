@@ -102,6 +102,18 @@ Működés: mindkét belső tér egyszer épül fel induláskor, alapból rejtve
 
 **Kikapcsolás és eltávolítás:** a napló gombját a `?debug=0` címkapcsoló rejti el (a naplózás ilyenkor is fut, de nem látszik). A naplózás teljesen kikapcsolható, ha a `debug-logger.js` tetején a `DEBUG_ENABLED` értéke `false`. A modul végleges eltávolításához elég törölni az `index.html` egyetlen sorát: `<script src="debug-logger.js"></script>`. Ezután a `debug-logger.js` fájl is törölhető, a játék változatlanul működik.
 
+Az auto-sensitivity fejlesztés lezárva (v50): a kalibrátor sorozatlövés-deduplikációval (`swipeId`), 1,5 s-os hűtési idővel, a nyílgombos forgatás kizárásával, oszcilláció-védelemmel (`osc >= 3`), külön `touchSens` / `lookSens` mentéssel és `manualSensLock` zárolással működik. Egyetlen szimulációban ellenőrzi mindet az `aim_cal_test.js` (a részletek a `pinch_test.js`-ben és a `touch_ui_test.js`-ben).
+
+Külön érintős érzékenység (v49): a `SETTINGS.touchSens` (alapérték 1.0, a cookie/localStorage is menti) az érintőképernyős kameramozgatást és az érintős auto-hangolást vezérli, így a mobilos finomhangolás nem írja felül az asztali egér `lookSens` értékét. A Beállítások „Egér / érintés érzékenység” csúszkája érintős eszközön a `touchSens`-t, asztali nézetben a `lookSens`-t állítja. Az „Alapértékek” gomb mindkettőt 1.0-ra állítja, a `duel_start` napló `sens.touch` mezőt is tartalmaz. Ellenőrzés: `pinch_test.js`, `touch_ui_test.js`.
+
+Oszcilláció-védelem és kiváltó ok (v48): ha a játékos egymás után ellentétes irányba hibázik (alul-, majd túlhúzás, vagy fordítva), az `aimCal.osc` számláló nő (azonos irányú hibánál, találatnál, új párbajnál és az „Alapértékek” gombnál nullázódik, a `lastMissDir`-rel együtt). Háromszori irányváltás (`osc >= 3`) után az érzékenység `-0.06 * adaptGain`-nel csökken. Az `applySensDelta(delta, reason)` az okot (`under`, `over`, `oscillation`) a `sens_change` naplóbejegyzésbe is beírja.
+
+Nyílgombos forgatás (v47): a `←` / `→` billentyűs kamerafordulás nem kerül a `swipe` mintákba, és amíg valamelyik le van nyomva, a lövedék nem kap kalibrációs `aimMeta`-t, így billentyűzetes célzásnál az `aimMiss` nem módosítja az érzékenységet. Egér, érintés és botkormány mérése változatlan.
+
+Hűtési idő és zárolásvédelem (v46): az érzékenység automatikus módosítása legfeljebb 1,5 másodpercenként történhet (`aimCal.lastAdjustT`, új párbajnál és az „Alapértékek” gombnál `-10`-re áll vissza), és kézi zárolás (`manualSensLock`) mellett az `aimHit()` sem számol tovább.
+
+Sorozatlövés-deduplikáció (v45): minden swipe-nak azonosítója van (`swipe.id`, új párbajnál és irányváltáskor nő), a lövedék `aimMeta.swipeId` mezőben viszi, és az `aimMiss` ugyanabból a swipe-ból csak egy mellélövést dolgoz fel (`aimCal.lastSwipeId`).
+
 Az „Alapértékek” gomb az `aimCal` kalibrátor-állapotot is nullázza. Ellenőrzés: `debug_test.js`. Közzétételnél a `debug-logger.js`-nek az `index.html` mellett kell lennie, vagy a `DEBUG_ENABLED` állítható `false`-ra.
 
 ## Kompakt mobil HUD
