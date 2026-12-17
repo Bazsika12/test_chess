@@ -55,6 +55,10 @@
     try { window.localStorage.setItem(key, value); return true; } catch (e) { return false; }
   }
 
+  function storageRemove(key) {
+    try { window.localStorage.removeItem(key); } catch (e) {}
+  }
+
   function persistNow() {
     dirty = false;
     lastSaveAt = Date.now();
@@ -262,13 +266,8 @@
   }
 
   function init() {
-    try {
-      const prev = storageGet(STORE_LOG_KEY);
-      if (prev) {
-        const parsed = JSON.parse(prev);
-        if (Array.isArray(parsed)) entries = parsed.filter(function (e) { return e && typeof e.type === 'string'; }).slice(-MAX_ENTRIES);
-      }
-    } catch (e) { entries = []; }
+    entries = [];
+    storageRemove(STORE_LOG_KEY);
     hookErrors();
     hookConsole();
     log('session_start', snapshotEnvironment());
